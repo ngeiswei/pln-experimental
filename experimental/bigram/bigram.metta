@@ -39,6 +39,25 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;;;;;;;;;;;;;;;;;;;;;;
+;; Evidential Order ;;
+;;;;;;;;;;;;;;;;;;;;;;
+
+;; Check that $x is less than $y in the evidential order
+(= (evdtl< $lp $rp)
+   (case (get-metatype $lp)
+     (;; If $lp is a symbol then $rp is greater than $lp
+      (Symbol True)
+      ;; Otherwise if $lp is an expression then open it up to look at
+      ;; the evidence inside it
+      (Expression
+       (case (, $lp $rp)
+         (;; If $lp is (ind ... (@ $f $x) ...) and $rp is (@ $f $y)
+          ;; then $x must be less $y
+          ((, (ind $rec (@ $f $x) $pre) (@ $f $y)) (@< $x $y))
+          ;; Otherwise
+          ($else False)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;
 ;; Budget Structure ;;
 ;;;;;;;;;;;;;;;;;;;;;;
 
@@ -67,7 +86,7 @@
    ;; (trace! (👁 bc [base] $ab (MkBudget $size $depth) (: $x $a))
    (if (and (<= 1 $size) (<= 1 $depth))
        ;; Look for $x within the axiom base
-       (match $ab (: $x $a) (, (MkBudget (- $size 1) (- $depth 1)) (: $x $a)))
+       (match $kb (: $x $a) (, (MkBudget (- $size 1) (- $depth 1)) (: $x $a)))
        (empty)))
    ;; )
 
