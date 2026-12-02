@@ -12,10 +12,10 @@
 ;;       corresponds to λx.f(x+t).  Thus the lead operator allows to
 ;;       look into the future of a function.
 ;;
-;; →: Represents conditional implication between a predicate and a
-;;    function. So (→ p f) restricts f to input x such that (p x) is
-;;    true (or in case of uncertainty, the extend to which (p x) is
-;;    expected to be true).
+;; →: Conditional implication between a predicate and a function. So
+;;    (→ p f) restricts f to input x such that (p x) is true, or in
+;;    case of uncertainty, the extend to which (p x) is expected to be
+;;    true.
 ;;
 ;; ≞: Associate a distribution to a statement, forming a judgment.
 ;;
@@ -73,7 +73,34 @@
 
 ;; Recursive steps
 
-;; Induction
-(= (bc $kb (MkBudget $size $depth) (: (ind NEXT ...) (≞ $f $d)))
-   (if (and (<= 3 $size) (<= 2 $depth))
-       NEXT))
+;; NEXT
+
+;; Specialized induction rule for bigram
+(= (bc $kb
+       (MkBudget $size $depth)
+       (: (ind $prfi $prfc $prfp)
+          (≞ (→ (fibre $c $f) (lead $t $f)) (Dirichlet $να))))
+   (if (and (<= 4 $size) (<= 2 $depth))
+       ;; Enough budget
+       (let* (;; Recurse on itself
+              ((, (MkBudget ??? ???)
+                  (: $prfi (≞ (→ (fibre $c $f) (lead $t $f)) (Dirichlet $α))))
+               (bc $kb (MkBudget ??? ???)
+                   (: $prfi (≞ (→ (fibre $c $f) (lead $t $f)) (Dirichlet $α)))))
+              ;; Recurse on conditioned data point
+              ((, (MkBudget ??? ???) (: (@ $f $x) (≜ $f $x $c)))
+               (bc $kb (MkBudget ??? ???) (: (@ $f $x) (≜ $f $x $c))))
+              ;; Make sure that $prfi is less that (@ $f $x) according
+              ;; to the evidential order
+              (True (evdtl< $prfi (@ $f $x)))
+              ;; Recurse on predicted data point
+              ((, (MkBudget ??? ???) (: (@ $f (+ $x $t)) (≜ $f (+ $x $t) $nc)))
+               (bc $kb (MkBudget ??? ???) (: (@ $f (+ $x $t)) (≜ $f (+ $x $t) $nc))))
+              ;; Update Dirichlet parameters
+              ($να (updateDir $nc $α)))
+         ;; Output result
+         (, (MkBudget ??? ???)
+            (: (ind $prfi $prfc $prfp)
+               (≞ (→ (fibre $c $f) (lead $t $f)) (Dirichlet $να)))))
+       ;; Not enough budget
+       (empty)))
