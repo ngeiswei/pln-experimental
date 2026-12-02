@@ -42,7 +42,7 @@
 ;; Evidential Order ;;
 ;;;;;;;;;;;;;;;;;;;;;;
 
-;; Check that $x is less than $y in the evidential order
+;; Check that $lp is less than $rp in the evidential order
 (= (evdtl< $lp $rp)
    (case (get-metatype $lp)
      (;; If $lp is a symbol then $rp is greater than $lp
@@ -56,6 +56,30 @@
           ((, (ind $rec (@ $f $x) $pre) (@ $f $y)) (@< $x $y))
           ;; Otherwise
           ($else False)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;
+;; Update Dirichlet ;;
+;;;;;;;;;;;;;;;;;;;;;;
+
+;; Replace element indexed at $i of tuple $xs with $v
+(= (replace-at $xs $i $v)
+   (if (== $i 0)
+       ;; Replace the head, keep the (shared) tail
+       (let ($_ $t) (decons-atom $xs)
+         (cons-atom $v $t))
+       ;; Keep the head, recurse into the tail
+       (let ($h $t) (decons-atom $xs)
+         (let $t2 (replace-at $t (- $i 1) $v)
+           (cons-atom $h $t2)))))
+
+;; Update Dirichlet distribution given new piece of evidence $x
+(= (updateDir $x (Dirichlet $type $params))
+   (let* (;; Get index of $x
+          ($i (idx $type $x))
+          ;; Get corresponding alpha
+          ($alpha (index-atom $params $i)))
+     ;; Output new distribution with incremented alpha
+     (Dirichlet $type (replace-at $params $i (+ $alpha 1)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;
 ;; Budget Structure ;;
@@ -92,34 +116,32 @@
 
 ;; Recursive steps
 
-;; NEXT
-
 ;; Specialized induction rule for bigram
 (= (bc $kb
        (MkBudget $size $depth)
        (: (ind $prfi $prfc $prfp)
-          (≞ (→ (fibre $c $f) (lead $t $f)) (Dirichlet $να))))
+          (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $να))))
    (if (and (<= 4 $size) (<= 2 $depth))
        ;; Enough budget
        (let* (;; Recurse on itself
               ((, (MkBudget ??? ???)
-                  (: $prfi (≞ (→ (fibre $c $f) (lead $t $f)) (Dirichlet $α))))
+                  (: $prfi (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $α))))
                (bc $kb (MkBudget ??? ???)
-                   (: $prfi (≞ (→ (fibre $c $f) (lead $t $f)) (Dirichlet $α)))))
+                   (: $prfi (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $α)))))
               ;; Recurse on conditioned data point
-              ((, (MkBudget ??? ???) (: (@ $f $x) (≜ $f $x $c)))
-               (bc $kb (MkBudget ??? ???) (: (@ $f $x) (≜ $f $x $c))))
+              ((, (MkBudget ??? ???) (: (@ $f $x) (≜ $f $x $y)))
+               (bc $kb (MkBudget ??? ???) (: (@ $f $x) (≜ $f $x $y))))
               ;; Make sure that $prfi is less that (@ $f $x) according
               ;; to the evidential order
               (True (evdtl< $prfi (@ $f $x)))
               ;; Recurse on predicted data point
-              ((, (MkBudget ??? ???) (: (@ $f (+ $x $t)) (≜ $f (+ $x $t) $nc)))
-               (bc $kb (MkBudget ??? ???) (: (@ $f (+ $x $t)) (≜ $f (+ $x $t) $nc))))
-              ;; Update Dirichlet parameters
-              ($να (updateDir $nc $α)))
+              ((, (MkBudget ??? ???) (: (@ $f (+ $x $t)) (≜ $f (+ $x $t) $ny)))
+               (bc $kb (MkBudget ??? ???) (: (@ $f (+ $x $t)) (≜ $f (+ $x $t) $ny))))
+              ;; Update Dirichlet distribution
+              ((Dirichlet $ty $να) (updateDir $ny (Dirichlet $ty $α))))
          ;; Output result
          (, (MkBudget ??? ???)
             (: (ind $prfi $prfc $prfp)
-               (≞ (→ (fibre $c $f) (lead $t $f)) (Dirichlet $να)))))
+               (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $να)))))
        ;; Not enough budget
        (empty)))

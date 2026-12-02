@@ -21,12 +21,31 @@
 ;; Define knowledge base
 !(bind! &kb (new-space))
 
-;; Tokens under consideration
+;; Define tokens
 !(add-atom &kb (: "a" Token))
 !(add-atom &kb (: "b" Token))
 !(add-atom &kb (: "c" Token))
 
-;; UInt values under consideration
+;; Define a map from token to index.  The parameters of the Dirichlet
+;; distribution are sorted according to this map.
+(= (idx Token $x)
+   (case $x
+     (("a" 0)
+      ("b" 1)
+      ("c" 2))))
+
+;; Test updateDir
+!(test
+  (updateDir "a" (Dirichlet Token (1 1 1)))
+  (Dirichlet Token (2 1 1)))
+!(test
+  (updateDir "b" (Dirichlet Token (1 1 1)))
+  (Dirichlet Token (1 2 1)))
+!(test
+  (updateDir "c" (Dirichlet Token (1 1 1)))
+  (Dirichlet Token (1 1 2)))
+
+;; Define UInt values of interest
 !(add-atom &kb (: 0 UInt))
 !(add-atom &kb (: 1 UInt))
 !(add-atom &kb (: 2 UInt))
@@ -38,11 +57,12 @@
 !(add-atom &kb (: 8 UInt))
 !(add-atom &kb (: 9 UInt))
 
-;; Function to learn, tk, mapping UInt to Token
+;; Define the function to learn, tk, mapping UInt to Token to
+;; represent a sequence of tokens.
 !(add-atom &kb (: tk (-> UInt Token)))
 
-;; Prior of tk (uniform)
-!(add-atom &kb (: tkprior (≞ tk (Dirichlet (1 1 1)))))
+;; Define the prior of tk (uniform)
+!(add-atom &kb (: tkprior (≞ tk (Dirichlet Token (1 1 1)))))
 
 ;; Training data set
 !(add-atom &kb (: (@ tk 0) (≜ tk 0 "a")))
@@ -52,7 +72,7 @@
 !(add-atom &kb (: (@ tk 4) (≜ tk 4 "b")))
 !(add-atom &kb (: (@ tk 5) (≜ tk 5 "c")))
 
-;; Prior of bigram rules (uniform)
-!(add-atom &kb (: a₀ (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet (1 1 1)))))
-!(add-atom &kb (: b₀ (≞ (→ (fibre "b" tk) (lead 1 tk)) (Dirichlet (1 1 1)))))
-!(add-atom &kb (: c₀ (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet (1 1 1)))))
+;; Define the prior of bigram rules (uniform)
+!(add-atom &kb (: a₀ (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
+!(add-atom &kb (: b₀ (≞ (→ (fibre "b" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
+!(add-atom &kb (: c₀ (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
