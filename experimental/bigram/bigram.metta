@@ -79,7 +79,7 @@
           ;; Get corresponding alpha
           ($alpha (index-atom $params $i)))
      ;; Output new distribution with incremented alpha
-     (Dirichlet $type (replace-at $params $i (+ $alpha 1)))))
+     (Dirichlet $type (replace-at $params $i (#+ $alpha 1)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;
 ;; Budget Structure ;;
@@ -119,7 +119,7 @@
 ;; Specialized induction rule for bigram
 (= (bc $kb
        (MkBudget $size $depth)
-       (: (ind $prfi $prfc $prfp)
+       (: (ind $prfi (@ $f $x) (@ $f (#+ $x $t)))
           (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $να))))
    (if (and (<= 4 $size) (<= 2 $depth))
        ;; Enough budget
@@ -130,26 +130,25 @@
                    (MkBudget (- $size 3) (- $depth 1))
                    (: $prfi (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $α)))))
               ;; Recurse on conditioned data point
-              ;; NEXT: move (@ $f $x) to the head
-              ((, (MkBudget $sizec $depthc) (: $prfc (≜ $f $x $y)))
+              ((, (MkBudget $sizec $depthc) (: (@ $f $x) (≜ $f $x $y)))
                (bc $kb
                    (MkBudget (+ $sizei 1) (- $depth 1))
                    (: (@ $f $x) (≜ $f $x $y))))
               ;; Make sure that $prfi is less that (@ $f $x) according
               ;; to the evidential order
-              (True (evdtl< $prfi $prfc))
+              (True (evdtl< $prfi (@ $f $x)))
               ;; Recurse on predicted data point
-              ;; NEXT: move (@ $f (+ $x $t)) to the head
-              ((, (MkBudget $sizep $depthp) (: $prfp (≜ $f (+ $x $t) $ny)))
+              ((, (MkBudget $sizep $depthp)
+                  (: (@ $f (#+ $x $t)) (≜ $f (#+ $x $t) $ny)))
                (bc $kb
                    (MkBudget (+ $sizec 1) (- $depth 1))
-                   (: (@ $f (+ $x $t)) (≜ $f (+ $x $t) $ny))))
+                   (: (@ $f (#+ $x $t)) (≜ $f (#+ $x $t) $ny))))
               ;; Update Dirichlet distribution
               ;; NEXT: move (updateDir...) to the head
               ((Dirichlet $ty $να) (updateDir $ny (Dirichlet $ty $α))))
          ;; Output result
          (, (MkBudget $sizep (min $depthi (min $depthc $depthp)))
-            (: (ind $prfi $prfc $prfp)
+            (: (ind $prfi (@ $f $x) (@ $f (#+ $x $t)))
                (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $να)))))
        ;; Not enough budget
        (empty)))
