@@ -43,7 +43,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Check that $lp is less than $rp according to the evidential order
-(= (evdtl< $lp $rp)
+(= (e< $lp $rp)
    (case (get-metatype $lp)
      (;; If $lp is a symbol then $rp is greater than $lp
       (Symbol True)
@@ -130,7 +130,7 @@
                    (: (@ $f $x) (≜ $f $x $y))))
               ;; Make sure that $prfi is less that (@ $f $x) according
               ;; to the evidential order
-              (True (evdtl< $prfi (@ $f $x)))
+              (True (e< $prfi (@ $f $x)))
               ;; Recurse on predicted data point
               ((, (MkBudget $sizep $depthp)
                   (: (@ $f (#+ $x $t)) (≜ $f (#+ $x $t) $ny)))

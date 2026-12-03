@@ -4,18 +4,18 @@
 ;; Import bigram
 !(import! &self ./bigram.metta)
 
-;; Test evdtl<
+;; Test e<
 !(test
-  (evdtl< a₀ (@ tk 0))
+  (e< a₀ (@ tk 0))
   True)
 !(test
-  (evdtl< (ind a₀ (@ tk 1) (@ tk 2)) (@ tk 2))
+  (e< (ind a₀ (@ tk 1) (@ tk 2)) (@ tk 2))
   True)
 !(test
-  (evdtl< (ind a₀ (@ tk 1) (@ tk 2)) (@ tk 1))
+  (e< (ind a₀ (@ tk 1) (@ tk 2)) (@ tk 1))
   False)
 !(test
-  (evdtl< (ind a₀ (@ tk 1) (@ tk 2)) (@ tk 0))
+  (e< (ind a₀ (@ tk 1) (@ tk 2)) (@ tk 0))
   False)
 
 ;; Define knowledge base
