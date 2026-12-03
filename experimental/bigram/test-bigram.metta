@@ -61,7 +61,9 @@
 ;; represent a sequence of tokens.
 !(add-atom &kb (: tk (-> UInt Token)))
 
-;; Define the prior of tk (uniform)
+;; Define the prior of tk (uniform).  Note that for now the parameters
+;; of the Dirichlet distributions must be integer values, so Jeffrey's
+;; prior is not supported just yet.
 !(add-atom &kb (: tkprior (≞ tk (Dirichlet Token (1 1 1)))))
 
 ;; Training data set
