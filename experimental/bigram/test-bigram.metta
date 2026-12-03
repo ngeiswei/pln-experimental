@@ -97,4 +97,3 @@
    (, (MkBudget 0 0)
       (: (ind (ind a₀ (@ tk 0) (@ tk 1)) (@ tk 3) (@ tk 4))
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))))
-

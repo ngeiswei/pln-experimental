@@ -42,7 +42,7 @@
 ;; Evidential Order ;;
 ;;;;;;;;;;;;;;;;;;;;;;
 
-;; Check that $lp is less than $rp in the evidential order
+;; Check that $lp is less than $rp according to the evidential order
 (= (evdtl< $lp $rp)
    (case (get-metatype $lp)
      (;; If $lp is a symbol then $rp is greater than $lp
@@ -63,7 +63,7 @@
 
 ;; Replace element indexed at $i of tuple $xs with $v
 (= (replace-at $xs $i $v)
-   (if (== $i 0)
+   (if (#= $i 0)
        ;; Replace the head, keep the (shared) tail
        (let ($_ $t) (decons-atom $xs)
          (cons-atom $v $t))
@@ -72,14 +72,19 @@
          (let $t2 (replace-at $t (- $i 1) $v)
            (cons-atom $h $t2)))))
 
-;; Update Dirichlet distribution given new piece of evidence $x
-(= (updateDir $x (Dirichlet $type $params))
-   (let* (;; Get index of $x
-          ($i (idx $type $x))
-          ;; Get corresponding alpha
-          ($alpha (index-atom $params $i)))
-     ;; Output new distribution with incremented alpha
-     (Dirichlet $type (replace-at $params $i (#+ $alpha 1)))))
+;; Update Dirichlet distribution given new piece of evidence $x.
+;;
+;; This is backed by a Prolog relation (see updateDir.pl) rather than a
+;; MeTTa function, so that it can:
+;;   - run forward when the evidence and old parameters are known,
+;;   - run backward when the evidence and new parameters are known,
+;;   - run backward when the old and new parameters are known (provided
+;;     the idx/3 mapping is itself reversible),
+;;   - enumerate the possible evidence/old parameters from new parameters,
+;;   - suspend in rule heads until its inputs are known, instead of
+;;     committing to an arbitrary first case.
+!(import! &self (library lib_import))
+!(import_prolog_functions_from_file "./updateDir.pl" (updateDir))
 
 ;;;;;;;;;;;;;;;;;;;;;;
 ;; Budget Structure ;;
@@ -120,7 +125,7 @@
 (= (bc $kb
        (MkBudget $size $depth)
        (: (ind $prfi (@ $f $x) (@ $f (#+ $x $t)))
-          (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $να))))
+          (≞ (→ (fibre $y $f) (lead $t $f)) (updateDir $ny (Dirichlet $ty $α)))))
    (if (and (<= 4 $size) (<= 2 $depth))
        ;; Enough budget
        (let* (;; Recurse on itself
@@ -142,13 +147,11 @@
                   (: (@ $f (#+ $x $t)) (≜ $f (#+ $x $t) $ny)))
                (bc $kb
                    (MkBudget (+ $sizec 1) (- $depth 1))
-                   (: (@ $f (#+ $x $t)) (≜ $f (#+ $x $t) $ny))))
-              ;; Update Dirichlet distribution
-              ;; NEXT: move (updateDir...) to the head
-              ((Dirichlet $ty $να) (updateDir $ny (Dirichlet $ty $α))))
+                   (: (@ $f (#+ $x $t)) (≜ $f (#+ $x $t) $ny)))))
          ;; Output result
          (, (MkBudget $sizep (min $depthi (min $depthc $depthp)))
             (: (ind $prfi (@ $f $x) (@ $f (#+ $x $t)))
-               (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $να)))))
+               (≞ (→ (fibre $y $f) (lead $t $f))
+                  (updateDir $ny (Dirichlet $ty $α))))))
        ;; Not enough budget
        (empty)))
