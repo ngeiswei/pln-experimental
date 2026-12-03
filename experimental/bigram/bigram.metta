@@ -124,23 +124,31 @@
    (if (and (<= 4 $size) (<= 2 $depth))
        ;; Enough budget
        (let* (;; Recurse on itself
-              ((, (MkBudget ??? ???)
+              ((, (MkBudget $sizei $depthi)
                   (: $prfi (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $α))))
-               (bc $kb (MkBudget ??? ???)
+               (bc $kb
+                   (MkBudget (- $size 3) (- $depth 1))
                    (: $prfi (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $α)))))
               ;; Recurse on conditioned data point
-              ((, (MkBudget ??? ???) (: (@ $f $x) (≜ $f $x $y)))
-               (bc $kb (MkBudget ??? ???) (: (@ $f $x) (≜ $f $x $y))))
+              ;; NEXT: move (@ $f $x) to the head
+              ((, (MkBudget $sizec $depthc) (: $prfc (≜ $f $x $y)))
+               (bc $kb
+                   (MkBudget (+ $sizei 1) (- $depth 1))
+                   (: (@ $f $x) (≜ $f $x $y))))
               ;; Make sure that $prfi is less that (@ $f $x) according
               ;; to the evidential order
-              (True (evdtl< $prfi (@ $f $x)))
+              (True (evdtl< $prfi $prfc))
               ;; Recurse on predicted data point
-              ((, (MkBudget ??? ???) (: (@ $f (+ $x $t)) (≜ $f (+ $x $t) $ny)))
-               (bc $kb (MkBudget ??? ???) (: (@ $f (+ $x $t)) (≜ $f (+ $x $t) $ny))))
+              ;; NEXT: move (@ $f (+ $x $t)) to the head
+              ((, (MkBudget $sizep $depthp) (: $prfp (≜ $f (+ $x $t) $ny)))
+               (bc $kb
+                   (MkBudget (+ $sizec 1) (- $depth 1))
+                   (: (@ $f (+ $x $t)) (≜ $f (+ $x $t) $ny))))
               ;; Update Dirichlet distribution
+              ;; NEXT: move (updateDir...) to the head
               ((Dirichlet $ty $να) (updateDir $ny (Dirichlet $ty $α))))
          ;; Output result
-         (, (MkBudget ??? ???)
+         (, (MkBudget $sizep (min $depthi (min $depthc $depthp)))
             (: (ind $prfi $prfc $prfp)
                (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $να)))))
        ;; Not enough budget

@@ -76,3 +76,23 @@
 !(add-atom &kb (: a₀ (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
 !(add-atom &kb (: b₀ (≞ (→ (fibre "b" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
 !(add-atom &kb (: c₀ (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
+
+;; Test inductive reasoning
+!(test
+  (collapse
+   (bc &kb
+       (MkBudget 7 3)
+       (: $prf (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token $να)))))
+  ((, (MkBudget 6 2)
+      (: a₀
+         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
+   (, (MkBudget 3 1)
+      (: (ind a₀ (@ tk 0) (@ tk 1))
+         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 2 1)))))
+   (, (MkBudget 3 1)
+      (: (ind a₀ (@ tk 3) (@ tk 4))
+         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 2 1)))))
+   (, (MkBudget 0 0)
+      (: (ind (ind a₀ (@ tk 0) (@ tk 1)) (@ tk 3) (@ tk 4))
+         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))))
+
