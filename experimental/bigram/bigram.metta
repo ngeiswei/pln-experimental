@@ -78,7 +78,7 @@
 ;;   - run forward when the evidence and old parameters are known,
 ;;   - run backward when the evidence and new parameters are known,
 ;;   - run backward when the old and new parameters are known (provided
-;;     the idx/3 mapping is itself reversible),
+;;     the val2idx/3 mapping is itself reversible),
 ;;   - enumerate the possible evidence/old parameters from new parameters,
 ;;   - suspend in rule heads until its inputs are known, instead of
 ;;     committing to an arbitrary first case.

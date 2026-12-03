@@ -29,9 +29,9 @@
 ;; Define a map from token to index.  The parameters of the Dirichlet
 ;; distribution are sorted according to this map.  The implementation
 ;; avoids `case` to be relational instead of directional.
-(= (idx Token "a") 0)
-(= (idx Token "b") 1)
-(= (idx Token "c") 2)
+(= (val2idx Token "a") 0)
+(= (val2idx Token "b") 1)
+(= (val2idx Token "c") 2)
 
 ;; Test updateDir
 !(test
