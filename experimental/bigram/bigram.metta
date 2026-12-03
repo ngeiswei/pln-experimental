@@ -1,8 +1,10 @@
-;; Bigram learning as a form of inductive reasoning.
+;; Bigram training and inference as forms of reasoning.
 
 ;; nuPLN vocabulary:
 ;;
 ;; Dirichlet: Represents a Dirichlet distribution.
+;;
+;; Dirac: Represents a Dirac delta distribution.
 ;;
 ;; fibre: Turn a value y and function f into a predicate indicating
 ;;        whether f evaluates to y.  So (fibre y f) corresponds to the
@@ -17,20 +19,26 @@
 ;;    case of uncertainty, the extend to which (p x) is expected to be
 ;;    true.
 ;;
-;; ≞: Associate a distribution to a statement, forming a judgment.
+;; ev: Represents the axiom name of an evidence.  So (ev f x) is the
+;;     name of the axiom encoding the evidence corresponding to the
+;;     observation of the outcome of f applied to x.
+;;
+;; ips: Construct an Indicator Predicate from a Singleton.  For
+;;      instance (ips 42) corresponds to the predicate that is True on
+;;      42 and False everything else.
+;;
+;; ≞: Associates a distribution to a statement, forming a judgment.
 ;;
 ;; ≜: Represents the record of function f mapping input x to output y.
 ;;    So (≜ f x y) indicates that (f x) evaluates to y.  The unicode
 ;;    character ≜ has been chosen because it is consistent with the
 ;;    idea of definitional equality, and the triangle above the equal
-;;    sign can evoke a Diract Delta, also consistent with the idea
-;;    that the distribution of the output of (f x) is for sure y.
-;;    Note that one could probably use (≞ (→ (ip x) (fibre y f)) ⊤)
-;;    where `ip` is a predicate constructor to build a predicate that
-;;    is true in x and false everywhere else.  However (≜ f x y) is so
-;;    much simpler.  On the other hand the implication notation could
-;;    be used more directly for deductive reasoning.  Anyway, that is
-;;    to be determined.
+;;    sign can evoke a Dirac delta, also consistent with the idea that
+;;    the distribution of the output of (f x) is y for sure.  One
+;;    could also probably use (≞ (→ (ips x) f) (Dirac y)) instead,
+;;    however (≜ f x y) remains simpler.  On the other hand the
+;;    implication notation could be used more directly for deductive
+;;    reasoning.  This remains to be determined.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; ;;;;;;;;;;;;;;;;;;;;;; ;;
@@ -42,8 +50,10 @@
 ;; Evidential Order ;;
 ;;;;;;;;;;;;;;;;;;;;;;
 
+;; NEXT: move ev< as inference rule
+
 ;; Check that $lp is less than $rp according to the evidential order
-(= (e< $lp $rp)
+(= (ev< $lp $rp)
    (case (get-metatype $lp)
      (;; If $lp is a symbol then $rp is greater than $lp
       (Symbol True)
@@ -51,9 +61,9 @@
       ;; the evidence inside it
       (Expression
        (case (, $lp $rp)
-         (;; If $lp is (ind ... (@ $f $x) ...) and $rp is (@ $f $y)
+         (;; If $lp is (ind ... (ev $f $x) ...) and $rp is (ev $f $y)
           ;; then $x must be less $y
-          ((, (ind $rec (@ $f $x) $pre) (@ $f $y)) (@< $x $y))
+          ((, (ind $rec (ev $f $x) $pre) (ev $f $y)) (@< $x $y))
           ;; Otherwise
           ($else False)))))))
 
@@ -110,10 +120,29 @@
 
 ;; Recursive steps
 
-;; Specialized induction rule for bigram
+;; Specialized induction rule for bigram.  This induction rule is
+;; ultra specialized.  The right way to do it would be to convert on
+;; the fly
+;;
+;; (: (ev tk (+ x 1)) (≜ tk (+ x 1) y))
+;;
+;; into
+;;
+;; (: ... (≜ (lead 1 tk) x y))
+;;
+;; and fallback on the more regular induction.  It would become even
+;; more regular if
+;;
+;; (≜ f x y)
+;;
+;; were represented by
+;;
+;; (≞ (→ (ips x) f) (Dirac y))
+;;
+;; this would map straight into regular induction as per PLN or NAL.
 (= (bc $kb
        (MkBudget $size $depth)
-       (: (ind $prfi (@ $f $x) (@ $f (#+ $x $t)))
+       (: (ind $prfi (ev $f $x) (ev $f (#+ $x $t)))
           (≞ (→ (fibre $y $f) (lead $t $f)) (updateDir $ny (Dirichlet $ty $α)))))
    (if (and (<= 4 $size) (<= 2 $depth))
        ;; Enough budget
@@ -124,22 +153,22 @@
                    (MkBudget (- $size 3) (- $depth 1))
                    (: $prfi (≞ (→ (fibre $y $f) (lead $t $f)) (Dirichlet $ty $α)))))
               ;; Recurse on conditioned data point
-              ((, (MkBudget $sizec $depthc) (: (@ $f $x) (≜ $f $x $y)))
+              ((, (MkBudget $sizec $depthc) (: (ev $f $x) (≜ $f $x $y)))
                (bc $kb
                    (MkBudget (+ $sizei 1) (- $depth 1))
-                   (: (@ $f $x) (≜ $f $x $y))))
-              ;; Make sure that $prfi is less that (@ $f $x) according
+                   (: (ev $f $x) (≜ $f $x $y))))
+              ;; Make sure that $prfi is less that (ev $f $x) according
               ;; to the evidential order
-              (True (e< $prfi (@ $f $x)))
+              (True (ev< $prfi (ev $f $x)))
               ;; Recurse on predicted data point
               ((, (MkBudget $sizep $depthp)
-                  (: (@ $f (#+ $x $t)) (≜ $f (#+ $x $t) $ny)))
+                  (: (ev $f (#+ $x $t)) (≜ $f (#+ $x $t) $ny)))
                (bc $kb
                    (MkBudget (+ $sizec 1) (- $depth 1))
-                   (: (@ $f (#+ $x $t)) (≜ $f (#+ $x $t) $ny)))))
+                   (: (ev $f (#+ $x $t)) (≜ $f (#+ $x $t) $ny)))))
          ;; Output result
          (, (MkBudget $sizep (min $depthi (min $depthc $depthp)))
-            (: (ind $prfi (@ $f $x) (@ $f (#+ $x $t)))
+            (: (ind $prfi (ev $f $x) (ev $f (#+ $x $t)))
                (≞ (→ (fibre $y $f) (lead $t $f))
                   (updateDir $ny (Dirichlet $ty $α))))))
        ;; Not enough budget

@@ -4,18 +4,18 @@
 ;; Import bigram
 !(import! &self ./bigram.metta)
 
-;; Test e<
+;; Test ev<
 !(test
-  (e< a₀ (@ tk 0))
+  (ev< a₀ (ev tk 0))
   True)
 !(test
-  (e< (ind a₀ (@ tk 1) (@ tk 2)) (@ tk 2))
+  (ev< (ind a₀ (ev tk 1) (ev tk 2)) (ev tk 2))
   True)
 !(test
-  (e< (ind a₀ (@ tk 1) (@ tk 2)) (@ tk 1))
+  (ev< (ind a₀ (ev tk 1) (ev tk 2)) (ev tk 1))
   False)
 !(test
-  (e< (ind a₀ (@ tk 1) (@ tk 2)) (@ tk 0))
+  (ev< (ind a₀ (ev tk 1) (ev tk 2)) (ev tk 0))
   False)
 
 ;; Define knowledge base
@@ -66,19 +66,19 @@
 !(add-atom &kb (: tkprior (≞ tk (Dirichlet Token (1 1 1)))))
 
 ;; Training data set
-!(add-atom &kb (: (@ tk 0) (≜ tk 0 "a")))
-!(add-atom &kb (: (@ tk 1) (≜ tk 1 "b")))
-!(add-atom &kb (: (@ tk 2) (≜ tk 2 "c")))
-!(add-atom &kb (: (@ tk 3) (≜ tk 3 "a")))
-!(add-atom &kb (: (@ tk 4) (≜ tk 4 "b")))
-!(add-atom &kb (: (@ tk 5) (≜ tk 5 "c")))
+!(add-atom &kb (: (ev tk 0) (≜ tk 0 "a")))
+!(add-atom &kb (: (ev tk 1) (≜ tk 1 "b")))
+!(add-atom &kb (: (ev tk 2) (≜ tk 2 "c")))
+!(add-atom &kb (: (ev tk 3) (≜ tk 3 "a")))
+!(add-atom &kb (: (ev tk 4) (≜ tk 4 "b")))
+!(add-atom &kb (: (ev tk 5) (≜ tk 5 "c")))
 
 ;; Define the prior of bigram rules (uniform)
 !(add-atom &kb (: a₀ (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
 !(add-atom &kb (: b₀ (≞ (→ (fibre "b" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
 !(add-atom &kb (: c₀ (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
 
-;; Test inductive reasoning
+;; Test training as inductive reasoning
 !(test
   (collapse
    (bc &kb
@@ -88,11 +88,17 @@
       (: a₀
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
    (, (MkBudget 3 1)
-      (: (ind a₀ (@ tk 0) (@ tk 1))
+      (: (ind a₀ (ev tk 0) (ev tk 1))
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 2 1)))))
    (, (MkBudget 3 1)
-      (: (ind a₀ (@ tk 3) (@ tk 4))
+      (: (ind a₀ (ev tk 3) (ev tk 4))
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 2 1)))))
    (, (MkBudget 0 0)
-      (: (ind (ind a₀ (@ tk 0) (@ tk 1)) (@ tk 3) (@ tk 4))
+      (: (ind (ind a₀ (ev tk 0) (ev tk 1)) (ev tk 3) (ev tk 4))
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))))
+
+;; Test inference as deductive reasoning
+
+;; NEXT: the predictive query could be represented as
+;;
+;; (: $prf (≞ (→ (ips 6) tk) (Dirichlet Token (x y z)))
