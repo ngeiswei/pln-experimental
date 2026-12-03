@@ -74,6 +74,7 @@
 !(add-atom &kb (: (ev tk 5) (≜ tk 5 "c")))
 
 ;; Define the prior of bigram rules (uniform)
+;; NEXT: use (≞ (→ (ips x) f) (Dirac y)) instead
 !(add-atom &kb (: a₀ (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
 !(add-atom &kb (: b₀ (≞ (→ (fibre "b" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
 !(add-atom &kb (: c₀ (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
@@ -97,8 +98,21 @@
       (: (ind (ind a₀ (ev tk 0) (ev tk 1)) (ev tk 3) (ev tk 4))
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))))
 
+;; Do the full training
+!(bc &kb
+     (MkBudget 7 3)
+     (: $prf (≞ (→ (fibre $x tk) (lead 1 tk)) (Dirichlet Token $να))))
+
 ;; Test inference as deductive reasoning
 
 ;; NEXT: the predictive query could be represented as
 ;;
-;; (: $prf (≞ (→ (ips 6) tk) (Dirichlet Token (x y z)))
+;; (: $prf (≞ (→ (ips 6) tk) $d))
+;;
+;; or equivalently
+;;
+;; (: $prf (≞ (→ (ips 5) (lead 1 tk)) $d))
+;;
+;; and the answer would be like
+;;
+;; (: ... (≞ (→ (ips 5) (lead 1 tk)) (Dirichlet Token (2 1 1))))
