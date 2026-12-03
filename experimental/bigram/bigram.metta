@@ -61,17 +61,6 @@
 ;; Update Dirichlet ;;
 ;;;;;;;;;;;;;;;;;;;;;;
 
-;; Replace element indexed at $i of tuple $xs with $v
-(= (replace-at $xs $i $v)
-   (if (#= $i 0)
-       ;; Replace the head, keep the (shared) tail
-       (let ($_ $t) (decons-atom $xs)
-         (cons-atom $v $t))
-       ;; Keep the head, recurse into the tail
-       (let ($h $t) (decons-atom $xs)
-         (let $t2 (replace-at $t (- $i 1) $v)
-           (cons-atom $h $t2)))))
-
 ;; Update Dirichlet distribution given new piece of evidence $x.
 ;;
 ;; This is backed by a Prolog relation (see updateDir.pl) rather than a
