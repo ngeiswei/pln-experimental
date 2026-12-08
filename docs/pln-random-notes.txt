@@ -1496,3 +1496,123 @@ Raven = P ∧ Q ∨ R
 is important
 
 Attentional Focus : { 
+
+=========================== Formalizing AA in PLN ==================
+
+Red, Animal, ...
+
+Predicate view:
+AttentionalFocus : Time x AtomSpaceInstance -> Bool
+
+Set view:
+AttentionalFocus ⊂ AtomSpaceInstance
+
+PLN Query : Q
+
+PLN_solve_query(Q, AttentionalFocus)
+
+(Importance x) == x revelant for solving Q
+
+(SymmetricHebbianLink x y) === (Equivalence (Importance x) (Importance y))
+(AsymmetricHebbianLink x y) === (Implication (Importance x) (Importance y))
+
+Regardless of Q, in (Stimulate Q) --->
+
+
+(Importance x) ---> Value estimating the probability of x ∈ AttentionalFocus
+
+(Type x y) & (Importance x) & (Entropy of TV Type) -> (Importance y) ≞ (stv 0.2 0.9)
+
+============================== Context PLN ===========================
+
+ContextLink
+  C
+  R A B
+= <TV1>
+
+ContextLink
+  C
+  S D F
+= <TV1>
+
+ContextLink
+  C'
+  R A B
+= <TV1'>
+
+Implication
+  C
+  R A B
+= <TV1>
+
+Implication
+  C''
+  R A B
+= <TV1''>
+
+(Query (Context C''' Question))
+
+============================ Semantic Parsing Limitations ==============
+
+Context: T-k, T-k+1, ..., T0
+
+Matt Slays wake up in the morning...
+
+Matt is sick this morning, there is no way is going to drink coffee.
+
+T1, T2, ..., Tn
+
+"Matt likes coffee"
+
+~~>
+
+L1, ..., Ln
+
+"Matt" -> Matt
+
+(like MattSlays Coffee)
+
+
+
+(like MattIkle Coffee)
+
+
+"Matt" -> MattSlays
+       -> MattIkleSick
+
+UID: (like Matt Coffee)
+
+<Vector> - UID
+
+"Matt like dark chocolate" -> <Vector>
+
+-----
+
+
+
+"Martia was walking Annie and boy she was hungry"
+
+~~>
+
+(walking Martia Annie) /& Hungry
+
+meta-query
+
+vector search
+
+embedding space
+
+
+
+
+"Martia Slays is doing this and that"
+
+1: ....
+
+
+
+100: ....
+
+"Martia is walking her dog"
+
+(walking Martia Dog)
