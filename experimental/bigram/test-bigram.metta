@@ -60,10 +60,12 @@
 ;; represent a sequence of tokens.
 !(add-atom &kb (: tk (-> UInt Token)))
 
-;; Define the prior of tk (uniform).  Note that for now the parameters
-;; of the Dirichlet distributions must be integer values, so Jeffrey's
-;; prior is not supported just yet.
-!(add-atom &kb (: tkprior (≞ tk (Dirichlet Token (1 1 1)))))
+;; ;; Commented out as it has not been useful so far
+;; ;;
+;; ;; Define the prior of tk (uniform).  Note that for now the parameters
+;; ;; of the Dirichlet distributions must be integer values, so Jeffrey's
+;; ;; prior is not supported just yet.
+;; !(add-atom &kb (: tkprior (≞ tk (Dirichlet Token (1 1 1)))))
 
 ;; Training data set (specialized format)
 !(add-atom &kb (: (ev tk 0) (≜ tk 0 "a")))
@@ -106,14 +108,21 @@
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))))
 
 ;; Do the full training, only retaining the most confident patterns.
-!(let (, $budget (: $prf $judg))
-   (match &kb (: $y Token)
+!(match &kb (: $y Token)
+        (let (, $budget (: $prf $judg))
           (highestTotalConcentration
            (collapse
             (bc &kb
                 (MkBudget 7 3)
-                (: $prf (≞ (→ (fibre $y tk) (lead 1 tk)) (Dirichlet Token $να)))))))
-   (add-atom &kb (: $prf $judg)))
+                (: $prf (≞ (→ (fibre $y tk) (lead 1 tk)) (Dirichlet Token $να))))))
+          (progn
+           ;; Remove prior bigram rules
+           (remove-atom &kb
+                        (: $ax
+                           (≞ (→ (fibre $y tk) (lead 1 tk))
+                              (Dirichlet Token (1 1 1)))))
+           ;; Add updated bigram rules
+           (add-atom &kb (: $prf $judg)))))
 
 ;; Show the content of &kb so far
 !(get-atoms &kb)
