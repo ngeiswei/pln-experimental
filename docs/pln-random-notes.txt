@@ -1616,3 +1616,15 @@ embedding space
 "Martia is walking her dog"
 
 (walking Martia Dog)
+
+-------------------------------- Underfit beta distribution -----------------
+
+Note from an LLM on the Internet:
+
+Shrinkage toward (α,β)=(1,1), the uniform distribution on [0,1]. A
+simple penalized fit is
+
+lₚₑₙ(α,β) = l(α,β) − λ[log(⁡α)² + log(⁡β)²]
+
+where l is the usual log-likelihood (or binned multinomial
+log-likelihood).
