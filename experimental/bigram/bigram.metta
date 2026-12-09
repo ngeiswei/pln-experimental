@@ -203,3 +203,43 @@
          (, (MkBudget $xs₂ (min $xd₁ $xd₂)) (: ($f $x₁ $x₂) $b)))
        ;; Not enough budget
        (empty)))
+
+;;;;;;;;;;;;;
+;; Helpers ;;
+;;;;;;;;;;;;;
+
+;; Total concentration of a distribution, i.e. the sum of all
+;; parameters.  We use the term concentration instead of count
+;; because, unlike count in PLN, the prior parameters are included.
+(= (totalConcentration (Dirichlet $ty $α)) (foldl-atom $α 0 +))
+
+;; Get the first component of a pair
+(= (getFst (, $x $y)) $x)
+
+;; Get the second component of a pair
+(= (getSnd (, $x $y)) $y)
+
+;; Get the inhabitant of a type
+(= (getInhabitant (: $x $a)) $x)
+
+;; Get the type of a type of relation
+(= (getType (: $x $a)) $a)
+
+;; Get the distribution of a PLN judgment
+(= (getDist (≞ $stmt $dist)) $dist)
+
+;; Get total concentration of a result for the backward chainer, of
+;; the form
+;;
+;; (, BUDGET (: PROOF (≞ STATEMENT DISTRIBUTION)))
+(= (getBcTotalConcentration (, $budget (: $prf (≞ $stmt $dist))))
+   (totalConcentration $dist))
+
+;; Given results of a backward chaining query, return the single
+;; result whose distribution has the highest total concentration.
+(= (highestTotalConcentration $results)
+   (let* (($tcs (map-atom $results $result (getBcTotalConcentration $result)))
+          ($maxtc (max-atom $tcs))
+          ($best (filter-atom $results $result
+                              (== $maxtc (getBcTotalConcentration $result)))))
+     (car-atom $best)))

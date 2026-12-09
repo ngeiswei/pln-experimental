@@ -105,14 +105,17 @@
       (: (ind (ind a₀ (ev tk 0) (ev tk 1)) (ev tk 3) (ev tk 4))
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))))
 
-;; Do the full training
-!(let (, (MkBudget $s $d)
-         (: $prf (≞ (→ (fibre $x tk) (lead 1 tk)) (Dirichlet Token $να))))
-   (unique (bc &kb
-               (MkBudget 7 3)
-               (: $prf (≞ (→ (fibre $x tk) (lead 1 tk)) (Dirichlet Token $να)))))
-   (add-atom &kb (: $prf (≞ (→ (fibre $x tk) (lead 1 tk)) (Dirichlet Token $να)))))
+;; Do the full training, only retaining the most confident patterns.
+!(let (, $budget (: $prf $judg))
+   (match &kb (: $y Token)
+          (highestTotalConcentration
+           (collapse
+            (bc &kb
+                (MkBudget 7 3)
+                (: $prf (≞ (→ (fibre $y tk) (lead 1 tk)) (Dirichlet Token $να)))))))
+   (add-atom &kb (: $prf $judg)))
 
+;; Show the content of &kb so far
 !(get-atoms &kb)
 
 ;; Test inference as deductive reasoning
