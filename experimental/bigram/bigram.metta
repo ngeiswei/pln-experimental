@@ -173,3 +173,33 @@
                   (updateDir $ny (Dirichlet $ty $α))))))
        ;; Not enough budget
        (empty)))
+
+;; Generic unary rule
+(= (bc $kb (MkBudget $size $depth) (: ($f $x) $b))
+   (if (and (<= 2 $size) (<= 2 $depth))
+       ;; Enough budget
+       (let* (;; Get rule from $kb
+              ((: $f (-> $a $b)) (match $kb (: $f (-> $a $b)) (: $f (-> $a $b))))
+              ;; Recurse on premise
+              ((, (MkBudget $xsi $xde) (: $x $a))
+               (bc $kb (MkBudget (- $size 1) (- $depth 1)) (: $x $a))))
+         (, (MkBudget $xsi $xde) (: ($f $x) $b)))
+       ;; Not enough budget
+       (empty)))
+
+;; Generic binary rule
+(= (bc $kb (MkBudget $size $depth) (: ($f $x₀ $x₁) $b))
+   (if (and (<= 3 $size) (<= 2 $depth))
+       ;; Enough budget
+       (let* (;; Get rule from $kb
+              ((: $f (-> $a₁ $a₂ $b))
+               (match $kb (: $f (-> $a₁ $a₂ $b)) (: $f (-> $a₁ $a₂ $b))))
+              ;; Recurse on first premise
+              ((, (MkBudget $xs₁ $xd₁) (: $x₁ $a₁))
+               (bc $kb (MkBudget (- $size 2) (- $depth 1)) (: $x₁ $a₁)))
+              ;; Recurse on second premise
+              ((, (MkBudget $xs₂ $xd₂) (: $x₂ $a₂))
+               (bc $kb (MkBudget (+ $xs₁ 1) (- $depth 1)) (: $x₂ $a₂))))
+         (, (MkBudget $xs₂ (min $xd₁ $xd₂)) (: ($f $x₁ $x₂) $b)))
+       ;; Not enough budget
+       (empty)))

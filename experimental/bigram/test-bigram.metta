@@ -65,7 +65,7 @@
 ;; prior is not supported just yet.
 !(add-atom &kb (: tkprior (≞ tk (Dirichlet Token (1 1 1)))))
 
-;; Training data set
+;; Training data set (specialized format)
 !(add-atom &kb (: (ev tk 0) (≜ tk 0 "a")))
 !(add-atom &kb (: (ev tk 1) (≜ tk 1 "b")))
 !(add-atom &kb (: (ev tk 2) (≜ tk 2 "c")))
@@ -73,8 +73,15 @@
 !(add-atom &kb (: (ev tk 4) (≜ tk 4 "b")))
 !(add-atom &kb (: (ev tk 5) (≜ tk 5 "c")))
 
+;; ;; Training data set (general format)
+;; !(add-atom &kb (: (ev tk 0) (≞ (→ (ips 0) tk) (Dirac "a"))))
+;; !(add-atom &kb (: (ev tk 1) (≞ (→ (ips 1) tk) (Dirac "b"))))
+;; !(add-atom &kb (: (ev tk 2) (≞ (→ (ips 2) tk) (Dirac "c"))))
+;; !(add-atom &kb (: (ev tk 3) (≞ (→ (ips 3) tk) (Dirac "a"))))
+;; !(add-atom &kb (: (ev tk 4) (≞ (→ (ips 4) tk) (Dirac "b"))))
+;; !(add-atom &kb (: (ev tk 5) (≞ (→ (ips 5) tk) (Dirac "c"))))
+
 ;; Define the prior of bigram rules (uniform)
-;; NEXT: use (≞ (→ (ips x) f) (Dirac y)) instead
 !(add-atom &kb (: a₀ (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
 !(add-atom &kb (: b₀ (≞ (→ (fibre "b" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
 !(add-atom &kb (: c₀ (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
@@ -99,20 +106,33 @@
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))))
 
 ;; Do the full training
-!(bc &kb
-     (MkBudget 7 3)
-     (: $prf (≞ (→ (fibre $x tk) (lead 1 tk)) (Dirichlet Token $να))))
+!(let (, (MkBudget $s $d)
+         (: $prf (≞ (→ (fibre $x tk) (lead 1 tk)) (Dirichlet Token $να))))
+   (unique (bc &kb
+               (MkBudget 7 3)
+               (: $prf (≞ (→ (fibre $x tk) (lead 1 tk)) (Dirichlet Token $να)))))
+   (add-atom &kb (: $prf (≞ (→ (fibre $x tk) (lead 1 tk)) (Dirichlet Token $να)))))
+
+!(get-atoms &kb)
 
 ;; Test inference as deductive reasoning
 
-;; NEXT: the predictive query could be represented as
-;;
-;; (: $prf (≞ (→ (ips 6) tk) $d))
-;;
-;; or equivalently
-;;
-;; (: $prf (≞ (→ (ips 5) (lead 1 tk)) $d))
-;;
-;; and the answer would be like
-;;
-;; (: ... (≞ (→ (ips 5) (lead 1 tk)) (Dirichlet Token (2 1 1))))
+;; Add rules for deductive reasoning
+
+;; Convert delta equality to fibre implication
+!(add-atom &kb
+           (: d2f
+              (-> (≜ $f $x $y)
+                  (≞ (→ (ips $x) (fibre $y $f)) (Dirac True)))))
+
+;; Specialized deduction assuming a Dirac distribution in premise
+!(add-atom &kb
+           (: sdd
+              (-> (≞ (→ $p $q) (Dirac True))
+                  (≞ (→ $q $r) $d)
+                  (≞ (→ $p $r) $d))))
+
+;; Query the distribution of the next token
+!(bc &kb
+     (MkBudget 4 3)
+     (: $prf (≞ (→ (ips 5) (lead 1 tk)) $d)))
