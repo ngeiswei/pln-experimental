@@ -44,7 +44,7 @@
 !(bind! &kb (new-space))
 
 ;; World seed for sampling
-!(add-atom &kb (: s₀ (seed 1337)))
+!(add-atom &kb (: s₀ (seed 42)))
 
 ;; A list of $n ones, used as Dirichlet prior
 (= (ones $n) (if (== $n 0) () (cons-atom 1 (ones (- $n 1)))))
@@ -214,9 +214,15 @@
 !(add-tokens (alphabet) 0)
 !(add-data (tokens) 0)
 
+;; Show &kb before training
+;; !(get-atoms &kb)
+
 ;; Training
 !(println! (TRAINING-PASSES 10))
 !(train 10)
+
+;; Show &kb after training
+;; !(get-atoms &kb)
 
 ;; The learned bigram table
 !(show-table (alphabet))
@@ -225,6 +231,9 @@
 !(add-prompt)
 !(bind! &sample (new-state (cons-atom (prompt) (generate (size-atom (tokens)) 200))))
 !(println! (SAMPLE (join (get-state &sample))))
+
+;; Show &kb after text generation
+;; !(get-atoms &kb)
 
 ;; Tests
 !(test (size-atom (tokens)) 200)
