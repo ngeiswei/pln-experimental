@@ -84,6 +84,7 @@
 ;;     committing to an arbitrary first case.
 !(import! &self (library lib_import))
 !(import_prolog_functions_from_file "./updateDir.pl" (updateDir))
+!(import_prolog_functions_from_file "./sample.pl" (sampleDist))
 
 ;;;;;;;;;;;;;;;;;;;;;;
 ;; Budget Structure ;;
@@ -174,7 +175,43 @@
        ;; Not enough budget
        (empty)))
 
+;; Specialized sampling rule
+;;
+;; (seed SEED)
+;; (≞ (→ (ips $x) $f) $d)
+;; |-
+;; (≜ $f $x $y)
+;;
+;; where $y is sampled from $d using the data seed obtained by
+;; combining SEED with the content of $f and $x (see sample.pl).
+(= (bc $kb (MkBudget $size $depth) (: (smp $seedprf $distprf) (≜ $f $x $y)))
+   (trace! (👁 bc $kb (MkBudget $size $depth) (: (smp $seedprf $distprf) (≜ $f $x $y)))
+   (if (and (<= 3 $size) (<= 2 $depth))
+       ;; Enough budget
+       (let* (;; Recurse on seed
+              ((, (MkBudget $seedsize $seeddepth) (: $seedprf (seed $seed)))
+               (bc $kb (MkBudget (- $size 2) (- $depth 1)) (: $seedprf (seed $seed))))
+              ;; Recurse on distribution
+              ((, (MkBudget $distsize $distdepth)
+                  (: $distprf (≞ (→ (ips $x) $f) $d)))
+               (bc $kb
+                   (MkBudget (+ $seedsize 1) (- $depth 1))
+                   (: $distprf (≞ (→ (ips $x) $f) $d))))
+              ;; Sample $y from $d with $seed, $f and $x
+              ($y (sampleDist $seed $f $x $d)))
+         ;; Output result
+         (, (MkBudget $distsize (min $seeddepth $distdepth))
+            (: (smp $seedprf $distprf) (≜ $f $x $y))))
+       ;; Not enough budget
+       (empty)))
+   )
+
 ;; Generic unary rule
+;;
+;; (-> $a $b)
+;; $a
+;; |-
+;; $b
 (= (bc $kb (MkBudget $size $depth) (: ($f $x) $b))
    (if (and (<= 2 $size) (<= 2 $depth))
        ;; Enough budget
@@ -188,6 +225,12 @@
        (empty)))
 
 ;; Generic binary rule
+;;
+;; (-> $a₀ $a₁ $b)
+;; $a₀
+;; $a₁
+;; |-
+;; $b
 (= (bc $kb (MkBudget $size $depth) (: ($f $x₀ $x₁) $b))
    (if (and (<= 3 $size) (<= 2 $depth))
        ;; Enough budget

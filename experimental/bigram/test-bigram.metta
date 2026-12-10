@@ -21,6 +21,9 @@
 ;; Define knowledge base
 !(bind! &kb (new-space))
 
+;; Define the world seed used for sampling
+!(add-atom &kb (: s₀ (seed 42)))
+
 ;; Define tokens
 !(add-atom &kb (: "a" Token))
 !(add-atom &kb (: "b" Token))
@@ -144,7 +147,45 @@
                   (≞ (→ $q $r) $d)
                   (≞ (→ $p $r) $d))))
 
-;; Query the distribution of the next token
-!(bc &kb
-     (MkBudget 4 3)
-     (: $prf (≞ (→ (ips 5) (lead 1 tk)) $d)))
+;; Query the distribution of the next token and add it to &kb
+!(test
+  (bc &kb
+      (MkBudget 4 3)
+      (: $prf (≞ (→ (ips 5) (lead 1 tk)) $d)))
+  (, (MkBudget 0 0)
+     (: (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3)))
+        (≞ (→ (ips 5) (lead 1 tk)) (Dirichlet Token (2 1 1))))))
+
+;; Add it to &kb
+!(let (, $budget $result)
+   (bc &kb
+       (MkBudget 4 3)
+       (: $prf (≞ (→ (ips 5) (lead 1 tk)) $d)))
+   (add-atom &kb $result))
+
+;; With world seed 42, function (lead 1 tk) and input 5, the outcome
+;; sampled from (Dirichlet Token (2 1 1)) is "a".
+!(test
+  (bc &kb (MkBudget 3 2) (: $prf (≜ (lead 1 tk) 5 $y)))
+  (, (MkBudget 0 0)
+     (: (smp s₀ (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3))))
+        (≜ (lead 1 tk) 5 "a"))))
+
+;; Add inference rule
+;;
+;; (≜ (lead $t $f) $x $y)
+;; |-
+;; (≜ $f (+ $x $t) $y)
+;;
+;; lel stands for Lead ELimination
+!(add-atom &kb (: lel (-> (≜ (lead $t $f) $x $y)
+                          (≜ $f (#+ $x $t) $y))))
+
+;; ;; Test lead elimination
+;; !(test
+;;   (bc 
+
+;; Equivalent query using tk instead of (lead 1 tk)
+;; !(test
+  !(bc &kb (MkBudget 5 3) (: $prf (≜ tk 6 $y)))
+  ;; ...
