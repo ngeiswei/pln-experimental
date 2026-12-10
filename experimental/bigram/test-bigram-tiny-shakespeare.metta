@@ -6,8 +6,11 @@
 ;;
 ;; - bigram.py trains on the whole Tiny Shakespeare file (about 1.1M
 ;;   characters); that is out of reach of the backward chainer so only a
-;;   prefix of it is used, here the first 200 characters, that is the
-;;   prefix bigram.py prints with (repr text[:200]).
+;;   prefix of it is used, whose length is the hyperparameter
+;;   (training-text-size), 200 by default, that is the prefix bigram.py
+;;   prints with (repr text[:200]).  The prefix is loaded at run time by
+;;   loadText.pl, which downloads the dataset into data/tinyshakespeare.txt
+;;   if it is not there yet, as bigram.py does.
 ;;
 ;; - bigram.py trains with 3000 gradient descent steps; here training is
 ;;   inductive (each step accumulates a piece of evidence in the
@@ -26,18 +29,37 @@
 ;;
 ;; The whole test runs in a few seconds.
 
+;; Import bigram.metta
 !(import! &self ./bigram.metta)
+
+;; 0. Hyperparameters
+
+;; Number of characters of Tiny Shakespeare to train on
+(= (training-text-size) 200)
+
+;; Size and depth budgets of the training queries
+(= (training-budget-size) 7)
+(= (training-budget-depth) 3)
+
+;; Number of tokens to generate
+(= (sample-size) 200)
 
 ;; 1. Data
 ;;
-;; The first 200 characters of Tiny Shakespeare
+;; The first (training-text-size) characters of Tiny Shakespeare
 ;; (https://github.com/karpathy/char-rnn/blob/master/data/tinyshakespeare/input.txt).
-;; The text is embedded because MeTTa has no file access.
-(= (text) "First Citizen:\nBefore we proceed any further, hear me speak.\n\nAll:\nSpeak, speak.\n\nFirst Citizen:\nYou are all resolved rather to die than to famish?\n\nAll:\nResolved. resolved.\n\nFirst Citizen:\nFirst, you")
+;; MeTTa has no file access, so the text is loaded by the Prolog helper
+;; loadText.pl, which downloads the dataset if it is not there yet.
+!(import! &self (library lib_import))
+!(import_prolog_functions_from_file "./loadText.pl" (loadText))
+
+(= (text) (loadText (training-text-size)))
 
 ;; Character level tokenizer, as in bigram.py: the tokens are the
-;; characters and the vocabulary is the sorted set of characters.
-(= (tokens) (map-atom (atom_chars (text)) $char (repr $char)))
+;; characters and the vocabulary is the sorted set of characters.  The
+;; tokens are cached as they are used several times.
+!(bind! &tokens (new-state (map-atom (atom_chars (text)) $char (repr $char))))
+(= (tokens) (get-state &tokens))
 (= (alphabet) (sort (list_to_set (tokens))))
 
 ;; 2. Knowledge base
@@ -89,7 +111,7 @@
      (maxargTotalCount
       (collapse
        (bc &kb
-           (MkBudget 7 3)
+           (MkBudget (training-budget-size) (training-budget-depth))
            (: $prf (≞ (→ (fibre $y tk) (lead 1 tk)) (Dirichlet Token $να))))))
      (progn
        ;; Remove the current bigram rule of $y
@@ -214,35 +236,38 @@
 !(add-tokens (alphabet) 0)
 !(add-data (tokens) 0)
 
-;; Show &kb before training
+;; ;; Show &kb before training
 ;; !(get-atoms &kb)
 
 ;; Training
 !(println! (TRAINING-PASSES 10))
 !(train 10)
 
-;; Show &kb after training
+;; ;; Show &kb after training
 ;; !(get-atoms &kb)
 
 ;; The learned bigram table
 !(show-table (alphabet))
 
-;; Sample 200 tokens, as in bigram.py
+;; Sample (sample-size) tokens, as in bigram.py
 !(add-prompt)
-!(bind! &sample (new-state (cons-atom (prompt) (generate (size-atom (tokens)) 200))))
+!(bind! &sample (new-state (cons-atom (prompt) (generate (size-atom (tokens)) (sample-size)))))
 !(println! (SAMPLE (join (get-state &sample))))
 
-;; Show &kb after text generation
+;; ;; Show &kb after text generation
 ;; !(get-atoms &kb)
 
 ;; Tests
-!(test (size-atom (tokens)) 200)
-!(test (size-atom (alphabet)) 34)
+!(test (size-atom (tokens)) (training-text-size))
+!(test (size-atom (alphabet)) (size-atom (list_to_set (tokens))))
 !(test (car-atom (alphabet)) "\n")
-!(test (val2idx Token "\n") 0)
-!(test (size-atom (get-state &sample)) 201)
+!(test (val2idx Token (prompt)) 0)
+!(test (size-atom (get-state &sample)) (+ (sample-size) 1))
 !(test (size-atom (filter-atom (get-state &sample) in-alphabet))
        (size-atom (get-state &sample)))
-!(test (< (size-atom (alphabet))
-          (totalConcentration (match &kb (: $p (≞ (→ (fibre "e" tk) (lead 1 tk)) $d)) $d)))
-       True)
+;; Training has accumulated evidence: the total concentration of the
+;; bigram rule of the prompt token exceeds the uniform prior
+!(let $pr (prompt)
+      (test (< (size-atom (alphabet))
+               (totalConcentration (match &kb (: $p (≞ (→ (fibre $pr tk) (lead 1 tk)) $d)) $d)))
+            True))
