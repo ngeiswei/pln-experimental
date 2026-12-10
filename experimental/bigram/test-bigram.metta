@@ -175,21 +175,22 @@
            (: (smp s₀ (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3))))
               (≜ (lead 1 tk) 5 "a")))
 
-;; ;; Add inference rule
-;; ;;
-;; ;; (≜ (lead $t $f) $x $y)
-;; ;; |-
-;; ;; (≜ $f (+ $x $t) $y)
-;; ;;
-;; ;; lel stands for Lead ELimination
-;; !(add-atom &kb (: lel (-> (≜ (lead $t $f) $x $y)
-;;                           (≜ $f (#+ $x $t) $y))))
+;; Add inference rule
+;;
+;; (≜ (lead $t $f) $x $y)
+;; |-
+;; (≜ $f (+ $x $t) $y)
+;;
+;; lel stands for Lead ELimination.  Its conclusion contains the clpfd
+;; expression (#+ $x $t); the generic unary rule can still match it
+;; against a concrete index thanks to matchRel (see matchRel.pl).
+!(add-atom &kb (: lel (-> (≜ (lead $t $f) $x $y)
+                          (≜ $f (#+ $x $t) $y))))
 
-;; ;; Test lead elimination
-;; !(test
-;;   (bc 
-
-;; Equivalent query using tk instead of (lead 1 tk)
-;; !(test
-  !(bc &kb (MkBudget 2 2) (: $prf (≜ tk 6 $y)))
-  ;; ...
+;; Equivalent query using tk instead of (lead 1 tk).  This goes
+;; through the generic unary rule and the lel rule.
+!(test
+  (bc &kb (MkBudget 2 2) (: $prf (≜ tk 6 $y)))
+  (, (MkBudget 0 0)
+     (: (lel (smp s₀ (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3)))))
+        (≜ tk 6 "a"))))

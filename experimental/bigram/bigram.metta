@@ -85,6 +85,7 @@
 !(import! &self (library lib_import))
 !(import_prolog_functions_from_file "./updateDir.pl" (updateDir))
 !(import_prolog_functions_from_file "./sample.pl" (sampleDist))
+!(import_prolog_functions_from_file "./matchRel.pl" (matchRel))
 
 ;;;;;;;;;;;;;;;;;;;;;;
 ;; Budget Structure ;;
@@ -206,28 +207,31 @@
        (empty)))
    )
 
-;; Specialized lead elimination rule
+;; This is commented out because it is now supported by generic
+;; inference rules supporting relational match.
 ;;
-;; (≜ (lead $t $f) $x $y)
-;; |-
-;; (≜ $f (+ $x $t) $y)
-(= (bc $kb (MkBudget $size $depth) (: (lel $leadprf) (≜ $f (#+ $x $t) $y)))
-   (if (and (<= 2 $size) (<= 2 $depth))
-       ;; Enough budget
-       (let
-           ;; Recurse on lead premise
-           (, (MkBudget $leadsize $leaddepth)
-              (: $leadprf (≜ (lead $t $f) $x $y)))
-           (bc $kb
-               (MkBudget (- $size 1) (- $depth 1))
-               (: $leadprf (≜ (lead $t $f) $x $y)))
-         ;; Output result
-         (, (MkBudget $leadsize $leaddepth)
-            (: (lel $leadprf) (≜ $f (#+ $x $t) $y))))
-       ;; Not enough budget
-       (empty)))
+;; ;; Specialized lead elimination rule
+;; ;;
+;; ;; (≜ (lead $t $f) $x $y)
+;; ;; |-
+;; ;; (≜ $f (+ $x $t) $y)
+;; (= (bc $kb (MkBudget $size $depth) (: (lel $leadprf) (≜ $f (#+ $x $t) $y)))
+;;    (if (and (<= 2 $size) (<= 2 $depth))
+;;        ;; Enough budget
+;;        (let
+;;            ;; Recurse on lead premise
+;;            (, (MkBudget $leadsize $leaddepth)
+;;               (: $leadprf (≜ (lead $t $f) $x $y)))
+;;            (bc $kb
+;;                (MkBudget (- $size 1) (- $depth 1))
+;;                (: $leadprf (≜ (lead $t $f) $x $y)))
+;;          ;; Output result
+;;          (, (MkBudget $leadsize $leaddepth)
+;;             (: (lel $leadprf) (≜ $f (#+ $x $t) $y))))
+;;        ;; Not enough budget
+;;        (empty)))
 
-;; Generic unary rule
+;; Generic unary rule (using relational match)
 ;;
 ;; (-> $a $b)
 ;; $a
@@ -236,8 +240,12 @@
 (= (bc $kb (MkBudget $size $depth) (: ($f $x) $b))
    (if (and (<= 2 $size) (<= 2 $depth))
        ;; Enough budget
-       (let* (;; Get rule from $kb
-              ((: $f (-> $a $b)) (match $kb (: $f (-> $a $b)) (: $f (-> $a $b))))
+       (let* (;; Get rule from $kb.  matchRel is used instead of match
+              ;; so that the conclusion of the rule can contain clpfd
+              ;; expressions, such as the (≜ $f (#+ $x $t) $y) of the
+              ;; lead elimination rule, and still be matched against a
+              ;; concrete index (see matchRel.pl).
+              ((: $f (-> $a $b)) (matchRel $kb (: $f (-> $a $b)) (: $f (-> $a $b))))
               ;; Recurse on premise
               ((, (MkBudget $xsi $xde) (: $x $a))
                (bc $kb (MkBudget (- $size 1) (- $depth 1)) (: $x $a))))
@@ -245,7 +253,7 @@
        ;; Not enough budget
        (empty)))
 
-;; Generic binary rule
+;; Generic binary rule (using relational match)
 ;;
 ;; (-> $a₀ $a₁ $b)
 ;; $a₀
@@ -255,9 +263,10 @@
 (= (bc $kb (MkBudget $size $depth) (: ($f $x₀ $x₁) $b))
    (if (and (<= 3 $size) (<= 2 $depth))
        ;; Enough budget
-       (let* (;; Get rule from $kb
+       (let* (;; Get rule from $kb, see the comment in the generic
+              ;; unary rule about matchRel
               ((: $f (-> $a₁ $a₂ $b))
-               (match $kb (: $f (-> $a₁ $a₂ $b)) (: $f (-> $a₁ $a₂ $b))))
+               (matchRel $kb (: $f (-> $a₁ $a₂ $b)) (: $f (-> $a₁ $a₂ $b))))
               ;; Recurse on first premise
               ((, (MkBudget $xs₁ $xd₁) (: $x₁ $a₁))
                (bc $kb (MkBudget (- $size 2) (- $depth 1)) (: $x₁ $a₁)))
