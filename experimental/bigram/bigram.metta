@@ -207,30 +207,6 @@
        (empty)))
    )
 
-;; This is commented out because it is now supported by generic
-;; inference rules supporting relational match.
-;;
-;; ;; Specialized lead elimination rule
-;; ;;
-;; ;; (≜ (lead $t $f) $x $y)
-;; ;; |-
-;; ;; (≜ $f (+ $x $t) $y)
-;; (= (bc $kb (MkBudget $size $depth) (: (lel $leadprf) (≜ $f (#+ $x $t) $y)))
-;;    (if (and (<= 2 $size) (<= 2 $depth))
-;;        ;; Enough budget
-;;        (let
-;;            ;; Recurse on lead premise
-;;            (, (MkBudget $leadsize $leaddepth)
-;;               (: $leadprf (≜ (lead $t $f) $x $y)))
-;;            (bc $kb
-;;                (MkBudget (- $size 1) (- $depth 1))
-;;                (: $leadprf (≜ (lead $t $f) $x $y)))
-;;          ;; Output result
-;;          (, (MkBudget $leadsize $leaddepth)
-;;             (: (lel $leadprf) (≜ $f (#+ $x $t) $y))))
-;;        ;; Not enough budget
-;;        (empty)))
-
 ;; Generic unary rule (using relational match)
 ;;
 ;; (-> $a $b)
@@ -255,12 +231,12 @@
 
 ;; Generic binary rule (using relational match)
 ;;
-;; (-> $a₀ $a₁ $b)
-;; $a₀
+;; (-> $a₁ $a₂ $b)
 ;; $a₁
+;; $a₂
 ;; |-
 ;; $b
-(= (bc $kb (MkBudget $size $depth) (: ($f $x₀ $x₁) $b))
+(= (bc $kb (MkBudget $size $depth) (: ($f $x₁ $x₂) $b))
    (if (and (<= 3 $size) (<= 2 $depth))
        ;; Enough budget
        (let* (;; Get rule from $kb, see the comment in the generic

@@ -29,6 +29,14 @@
 % are unified structurally, so non-relational functions keep the
 % behaviour of match/3.
 %
+% Variables appearing in the pattern are bound as usual, with one
+% exception: an attributed variable - in practice a clpfd variable, as
+% produced by the relational '#+' call above - may only take an integer.
+% Binding it to any other term (typically the unevaluated (#+ $x $t) of
+% a stored rule conclusion) makes clpfd's attribute handler throw a type
+% error rather than fail, which would abort the whole query.  Such a
+% binding is refused instead, so the match simply fails (see bind_var/2).
+%
 % Caveats: this reads the space's underlying predicate directly, like
 % get-atoms/2 in src/spaces.pl, instead of going through space_call/1,
 % so it enumerates the whole space (no clause indexing).  Cyclic
@@ -70,7 +78,7 @@ get_atoms_of(Space, Atom) :-
 % rel_unify(+Stored, +Pattern)
 rel_unify(Stored, Pattern) :-
     (   var(Pattern)
-    ->  Stored = Pattern
+    ->  bind_var(Stored, Pattern)
     ;   is_list(Stored), Stored = [Fun|Args],
         atom(Fun), fun(Fun),
         nonvar(Pattern), \+ is_list(Pattern)
@@ -84,5 +92,20 @@ rel_unify(Stored, Pattern) :-
         is_list(Pattern), Pattern = [PatternH|PatternT]
     ->  rel_unify(StoredH, PatternH),
         rel_unify(StoredT, PatternT)
+    ;   Stored = Pattern
+    ).
+
+% bind_var(+Stored, +Pattern)
+%
+% Bind a variable pattern to a stored subterm, unless the variable is an
+% attributed one that cannot legally take that term.  A clpfd variable
+% may only be bound to an integer; attempting to bind it to a compound
+% such as an unevaluated (#+ $x $t) makes clpfd's attribute handler
+% throw a type error (error(type_error(integer, Term), _)) instead of
+% failing, which would abort the query.  Refusing the binding makes
+% such a match fail normally.
+bind_var(Stored, Pattern) :-
+    (   attvar(Pattern), nonvar(Stored), \+ integer(Stored)
+    ->  fail
     ;   Stored = Pattern
     ).

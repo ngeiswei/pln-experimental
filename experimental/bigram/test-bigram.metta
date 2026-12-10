@@ -147,7 +147,7 @@
                   (≞ (→ $q $r) $d)
                   (≞ (→ $p $r) $d))))
 
-;; Query the distribution of the next token and add it to &kb
+;; Query the distribution of the next token
 !(test
   (bc &kb
       (MkBudget 4 3)
@@ -156,41 +156,34 @@
      (: (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3)))
         (≞ (→ (ips 5) (lead 1 tk)) (Dirichlet Token (2 1 1))))))
 
+;; Lead Elimination in Implication rule (lei)
+;;
+;; (≞ (→ (ips $x) (lead 1 $f)) $d)
+;; |- (lei)
+;; (≞ (→ (ips (#+ $x $t)) $f) $d)
+!(add-atom &kb (: lei (-> (≞ (→ (ips $x) (lead $t $f)) $d)
+                          (≞ (→ (ips (#+ $x $t)) $f) $d))))
+
+;; Equivalently, query of the distribution of the next token without
+;; using lead, then add it to &kb
+!(test
+  (bc &kb (MkBudget 5 4) (: $prf (≞ (→ (ips 6) tk) $d)))
+  (, (MkBudget 0 0)
+     (: (lei (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3))))
+        (≞ (→ (ips 6) tk) (Dirichlet Token (2 1 1))))))
 ;; Add it to &kb
 !(let (, $budget $result)
-   (bc &kb
-       (MkBudget 4 3)
-       (: $prf (≞ (→ (ips 5) (lead 1 tk)) $d)))
+   (bc &kb (MkBudget 5 4) (: $prf (≞ (→ (ips 6) tk) $d)))
    (add-atom &kb $result))
 
-;; With world seed 42, function (lead 1 tk) and input 5, the outcome
-;; sampled from (Dirichlet Token (2 1 1)) is "a".
+;; Sample the next token.  With world seed 42, function tk and input
+;; 6, the outcome sampled from (Dirichlet Token (2 1 1)) is "b".
 !(test
-  (bc &kb (MkBudget 3 2) (: $prf (≜ (lead 1 tk) 5 $y)))
+  (bc &kb (MkBudget 3 2) (: $prf (≜ tk 6 $y)))
   (, (MkBudget 0 0)
-     (: (smp s₀ (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3))))
-        (≜ (lead 1 tk) 5 "a"))))
-
-!(add-atom &kb
-           (: (smp s₀ (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3))))
-              (≜ (lead 1 tk) 5 "a")))
-
-;; Add inference rule
-;;
-;; (≜ (lead $t $f) $x $y)
-;; |-
-;; (≜ $f (+ $x $t) $y)
-;;
-;; lel stands for Lead ELimination.  Its conclusion contains the clpfd
-;; expression (#+ $x $t); the generic unary rule can still match it
-;; against a concrete index thanks to matchRel (see matchRel.pl).
-!(add-atom &kb (: lel (-> (≜ (lead $t $f) $x $y)
-                          (≜ $f (#+ $x $t) $y))))
-
-;; Equivalent query using tk instead of (lead 1 tk).  This goes
-;; through the generic unary rule and the lel rule.
-!(test
-  (bc &kb (MkBudget 2 2) (: $prf (≜ tk 6 $y)))
-  (, (MkBudget 0 0)
-     (: (lel (smp s₀ (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3)))))
-        (≜ tk 6 "a"))))
+     (: (smp s₀ (lei (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3)))))
+        (≜ tk 6 "b"))))
+;; Add it to &kb
+!(let (, $budget $result)
+   (bc &kb (MkBudget 3 2) (: $prf (≜ tk 6 $y)))
+   (add-atom &kb $result))
