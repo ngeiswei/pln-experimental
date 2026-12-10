@@ -4,7 +4,7 @@
 ;; Import bigram
 !(import! &self ./bigram.metta)
 
-;; Test ev<
+;; Test base cases of ev<
 !(test
   (ev< a₀ (ev tk 0))
   True)
@@ -16,6 +16,67 @@
   False)
 !(test
   (ev< (ind a₀ (ev tk 1) (ev tk 2)) (ev tk 0))
+  False)
+
+;; Test the recursive steps of ev<
+
+;; (sdd $prf $lp): the order of the second premise is used
+!(test
+  (ev< (sdd (ev tk 0) (ind a₀ (ev tk 1) (ev tk 2))) (ev tk 2))
+  True)
+!(test
+  (ev< (sdd (ev tk 0) (ind a₀ (ev tk 1) (ev tk 2))) (ev tk 1))
+  False)
+
+;; (sdd $lp $prf): the order of the first premise is used
+!(test
+  (ev< (sdd (ind a₀ (ev tk 1) (ev tk 2)) (ev tk 5)) (ev tk 2))
+  True)
+!(test
+  (ev< (sdd (ind a₀ (ev tk 1) (ev tk 2)) (ev tk 5)) (ev tk 0))
+  False)
+
+;; (sdd ...) is less than $rp as soon as one of its premises is
+!(test
+  (ev< (sdd (ev tk 0) (ind a₀ (ev tk 1) (ev tk 2))) (ev tk 3))
+  True)
+
+;; Since a symbol is always lesser, so is a proof whose premise is a
+;; symbol
+!(test
+  (ev< (sdd a₀ (ev tk 5)) (ev tk 0))
+  True)
+
+;; (lei $lp)
+!(test
+  (ev< (lei (ind a₀ (ev tk 1) (ev tk 2))) (ev tk 2))
+  True)
+!(test
+  (ev< (lei (ind a₀ (ev tk 1) (ev tk 2))) (ev tk 1))
+  False)
+
+;; (smp $seed $lp)
+!(test
+  (ev< (smp s₀ (ind a₀ (ev tk 1) (ev tk 2))) (ev tk 2))
+  True)
+!(test
+  (ev< (smp s₀ (ind a₀ (ev tk 1) (ev tk 2))) (ev tk 1))
+  False)
+
+;; The recursive steps can be chained
+!(test
+  (ev< (smp s₀ (lei (sdd (ev tk 0) (ind a₀ (ev tk 1) (ev tk 2))))) (ev tk 2))
+  True)
+!(test
+  (ev< (smp s₀ (lei (sdd (ev tk 0) (ind a₀ (ev tk 1) (ev tk 2))))) (ev tk 0))
+  False)
+
+;; Nothing else is less than an evidence
+!(test
+  (ev< (ev tk 0) (ev tk 1))
+  False)
+!(test
+  (ev< (ind a₀ (ev tk 1) (ev tk 2)) (ind a₀ (ev tk 1) (ev tk 3)))
   False)
 
 ;; Define knowledge base
@@ -187,3 +248,16 @@
 !(let (, $budget $result)
    (bc &kb (MkBudget 3 2) (: $prf (≜ tk 6 $y)))
    (add-atom &kb $result))
+
+;; Check if the new data point can be used in inductive reasoning (it
+;; should not be allowed thanks to the evidential order).
+!(bc &kb
+     (MkBudget 4 2)
+     (: $prf (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token $να))))
+
+;; Add a new data point at 6 as a new peice of evidence and try again
+;; (now it should work).
+!(add-atom &kb (: (ev tk 6) (≜ tk 6 "a")))
+!(bc &kb
+     (MkBudget 4 2)
+     (: $prf (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token $να))))

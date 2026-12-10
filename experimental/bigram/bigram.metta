@@ -50,9 +50,25 @@
 ;; Evidential Order ;;
 ;;;;;;;;;;;;;;;;;;;;;;
 
-;; NEXT: move ev< as inference rule
+;; TODO: eventually we want to define ev< as a set of inference rules
 
-;; Check that $lp is less than $rp according to the evidential order
+;; Check that $lp is less than $rp according to the evidential order.
+;;
+;; The evidential order operates over proofs and is defined as
+;; follows:
+;;
+;; - Base cases:
+;;
+;;   - If $lp is a symbol then $lp ev< $rp
+;;   - If $x @< $y then (ind $rec (ev $f $x) $pre) ev< (ev $f $y)
+;;
+;; - Recursive steps:
+;;
+;; - If $lp ev< $rp then:
+;;   - (sdd $prf $lp) ev< $rp
+;;   - (sdd $lp $prf) ev< $rp
+;;   - (lei $lp) ev< $rp
+;;   - (smp $seed $lp) ev< $rp
 (= (ev< $lp $rp)
    (case (get-metatype $lp)
      (;; If $lp is a symbol then $rp is greater than $lp
@@ -64,6 +80,14 @@
          (;; If $lp is (ind ... (ev $f $x) ...) and $rp is (ev $f $y)
           ;; then $x must be less $y
           ((, (ind $rec (ev $f $x) $pre) (ev $f $y)) (@< $x $y))
+          ;; If $lp is (sdd $prf $prfi) or (sdd $prfi $prf) then $lp is
+          ;; less than $rp if one of its premises is
+          ((, (sdd $prf $prfi) $rp) (or (ev< $prf $rp) (ev< $prfi $rp)))
+          ;; If $lp is (lei $prfi) then $lp is less than $rp if $prfi is
+          ((, (lei $prfi) $rp) (ev< $prfi $rp))
+          ;; If $lp is (smp $seed $prfi) then $lp is less than $rp if
+          ;; $prfi is
+          ((, (smp $seed $prfi) $rp) (ev< $prfi $rp))
           ;; Otherwise
           ($else False)))))))
 
