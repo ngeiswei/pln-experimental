@@ -206,6 +206,27 @@
        (empty)))
    )
 
+;; Specialized lead elimination rule
+;;
+;; (≜ (lead $t $f) $x $y)
+;; |-
+;; (≜ $f (+ $x $t) $y)
+(= (bc $kb (MkBudget $size $depth) (: (lel $leadprf) (≜ $f (#+ $x $t) $y)))
+   (if (and (<= 2 $size) (<= 2 $depth))
+       ;; Enough budget
+       (let
+           ;; Recurse on lead premise
+           (, (MkBudget $leadsize $leaddepth)
+              (: $leadprf (≜ (lead $t $f) $x $y)))
+           (bc $kb
+               (MkBudget (- $size 1) (- $depth 1))
+               (: $leadprf (≜ (lead $t $f) $x $y)))
+         ;; Output result
+         (, (MkBudget $leadsize $leaddepth)
+            (: (lel $leadprf) (≜ $f (#+ $x $t) $y))))
+       ;; Not enough budget
+       (empty)))
+
 ;; Generic unary rule
 ;;
 ;; (-> $a $b)

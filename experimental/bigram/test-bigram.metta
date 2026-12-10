@@ -171,15 +171,19 @@
      (: (smp s₀ (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3))))
         (≜ (lead 1 tk) 5 "a"))))
 
-;; Add inference rule
-;;
-;; (≜ (lead $t $f) $x $y)
-;; |-
-;; (≜ $f (+ $x $t) $y)
-;;
-;; lel stands for Lead ELimination
-!(add-atom &kb (: lel (-> (≜ (lead $t $f) $x $y)
-                          (≜ $f (#+ $x $t) $y))))
+!(add-atom &kb
+           (: (smp s₀ (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3))))
+              (≜ (lead 1 tk) 5 "a")))
+
+;; ;; Add inference rule
+;; ;;
+;; ;; (≜ (lead $t $f) $x $y)
+;; ;; |-
+;; ;; (≜ $f (+ $x $t) $y)
+;; ;;
+;; ;; lel stands for Lead ELimination
+;; !(add-atom &kb (: lel (-> (≜ (lead $t $f) $x $y)
+;;                           (≜ $f (#+ $x $t) $y))))
 
 ;; ;; Test lead elimination
 ;; !(test
@@ -187,5 +191,5 @@
 
 ;; Equivalent query using tk instead of (lead 1 tk)
 ;; !(test
-  !(bc &kb (MkBudget 5 3) (: $prf (≜ tk 6 $y)))
+  !(bc &kb (MkBudget 2 2) (: $prf (≜ tk 6 $y)))
   ;; ...
