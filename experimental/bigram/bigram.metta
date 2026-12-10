@@ -308,9 +308,9 @@
 (= (getBcTotalConcentration (, $budget (: $prf (≞ $stmt $dist))))
    (totalConcentration $dist))
 
-;; Given results of a backward chaining query, return the single
-;; result whose distribution has the highest total concentration.
-(= (highestTotalConcentration $results)
+;; Given results of a backward chaining query, return the result whose
+;; distribution has the highest total count.
+(= (maxargTotalCount $results)
    (let* (($tcs (map-atom $results $result (getBcTotalConcentration $result)))
           ($maxtc (max-atom $tcs))
           ($best (filter-atom $results $result

@@ -113,7 +113,7 @@
 ;; Do the full training, only retaining the most confident patterns.
 !(match &kb (: $y Token)
         (let (, $budget (: $prf $judg))
-          (highestTotalConcentration
+          (maxargTotalCount
            (collapse
             (bc &kb
                 (MkBudget 7 3)
