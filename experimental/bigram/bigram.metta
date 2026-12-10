@@ -210,7 +210,7 @@
 ;; where $y is sampled from $d using the data seed obtained by
 ;; combining SEED with the content of $f and $x (see sample.pl).
 (= (bc $kb (MkBudget $size $depth) (: (smp $seedprf $distprf) (≜ $f $x $y)))
-   (trace! (👁 bc $kb (MkBudget $size $depth) (: (smp $seedprf $distprf) (≜ $f $x $y)))
+   ;; (trace! (👁 bc $kb (MkBudget $size $depth) (: (smp $seedprf $distprf) (≜ $f $x $y)))
    (if (and (<= 3 $size) (<= 2 $depth))
        ;; Enough budget
        (let* (;; Recurse on seed
@@ -229,7 +229,7 @@
             (: (smp $seedprf $distprf) (≜ $f $x $y))))
        ;; Not enough budget
        (empty)))
-   )
+   ;; )
 
 ;; Generic unary rule (using relational match)
 ;;
