@@ -33,8 +33,9 @@ prior) and grows structure over training passes.
 
 ## Usage
 
-Run the experiment (about 40 seconds, most of it printing the knowledge
-base of about ten thousand atoms):
+Run the experiment (a few minutes at the default hyperparameters, most
+of it training and printing the knowledge base of about a hundred
+thousand atoms):
 
 ```sh
 ~/Work/TrueAGI/PeTTa/run.sh test-bigram-tiny-shakespeare.metta
@@ -75,11 +76,17 @@ and learning is inductive rather than gradient based.
 - Deduction (`d2f`, `sdd`, `lei`) derives the distribution of the next
   character at a given position; sampling (`smp`) draws from it, seeded
   by the world seed so that runs are reproducible.
+- Generation needs only the induced rules, the deductive rules and the
+  datum at the current position, not the training text, so it happens in
+  a separate small space `&gen`, built once by `(prepare-generation)`.
+  At 100000 characters the backward chainer then searches 127 atoms
+  instead of 100126, and generation takes milliseconds per character
+  instead of tens of seconds.
 
 ## Differences with `bigram.py`
 
 - `bigram.py` trains on the whole file (about 1.1M characters); the
-  backward chainer is slower, so only a prefix is used (10000 characters
+  backward chainer is slower, so only a prefix is used (100000 characters
   by default; `bigram.py` prints its first 200 with `repr(text[:200])`).
 - `bigram.py` trains with 3000 gradient descent steps; here a training
   pass plays the role of an optimization step, and each pass adds one
@@ -127,19 +134,20 @@ location (`~/Work/TrueAGI/PeTTa/run.sh`).
 
 The loss shown is the mean negative log-likelihood of the training text
 under each pass's table (there is no train/validation split).  With the
-default hyperparameters it goes from 4.043 (uniform, `log 57`) to 3.211
-after 20 passes, over a 57 character vocabulary.
+hyperparameters used for the recording below (10000 characters, 20
+passes, a 57 character vocabulary) it goes from 4.043 (uniform,
+`log 57`) to 3.211 after 20 passes.
 
 ## Hyperparameters
 
 In `bigram-tiny-shakespeare.metta`:
 
 - `(training-text-size)` — number of characters of Tiny Shakespeare used
-  (10000 by default);
+  (100000 by default);
 - `(training-budget-size)` / `(training-budget-depth)` — budget of the
   training queries (4 and 2 by default, i.e. one round of induction and
   revision);
-- `(training-passes)` — number of training passes (20 by default);
+- `(training-passes)` — number of training passes (200 by default);
 - `(training-search-all)` — `False` (default) uses only the first result
   of each training query; `True` searches all of them and keeps the most
   concentrated one;

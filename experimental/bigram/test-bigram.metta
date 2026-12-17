@@ -154,24 +154,24 @@
 
 ;; Test training as inductive reasoning
 !(test
-  (collapse
-   (bc &kb
-       (MkBudget 7 3)
-       (: $prf (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token $να)))))
-  ;; the base case comes last in bigram.metta, so the deepest proof
-  ;; is found first
-  ((, (MkBudget 0 0)
-      (: (ind (ind a₀ (ev tk 0) (ev tk 1)) (ev tk 3) (ev tk 4))
-         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))
-   (, (MkBudget 3 1)
-      (: (ind a₀ (ev tk 0) (ev tk 1))
-         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 2 1)))))
-   (, (MkBudget 3 1)
-      (: (ind a₀ (ev tk 3) (ev tk 4))
-         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 2 1)))))
-   (, (MkBudget 6 2)
-      (: a₀
-         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))))
+  (sort-atom
+   (collapse
+    (bc &kb
+        (MkBudget 7 3)
+        (: $prf (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token $να))))))
+  (sort-atom
+   ((, (MkBudget 0 0)
+       (: (ind (ind a₀ (ev tk 0) (ev tk 1)) (ev tk 3) (ev tk 4))
+          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))
+    (, (MkBudget 3 1)
+       (: (ind a₀ (ev tk 0) (ev tk 1))
+          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 2 1)))))
+    (, (MkBudget 3 1)
+       (: (ind a₀ (ev tk 3) (ev tk 4))
+          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 2 1)))))
+    (, (MkBudget 6 2)
+       (: a₀
+          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1))))))))
 
 ;; Do the full training, only retaining the most confident patterns.
 !(match &kb (: $y Token)
@@ -236,32 +236,51 @@
         (≞ (→ (ips 6) tk) (Dirichlet Token (2 1 1))))))
 ;; Add it to &kb
 !(let (, $budget $result)
-   (bc &kb (MkBudget 5 4) (: $prf (≞ (→ (ips 6) tk) $d)))
+   ;; To prevent loopy interactions between the backward chainer that
+   ;; reads the &kb and add-atom that writes into the &kb, we use the
+   ;; once operator.
+   (once (bc &kb (MkBudget 5 4) (: $prf (≞ (→ (ips 6) tk) $d))))
    (add-atom &kb $result))
 
 ;; Sample the next token.  With world seed 42, function tk and input
 ;; 6, the outcome sampled from (Dirichlet Token (2 1 1)) is "b".
 !(test
-  ;; `once` because the distribution was also added to &kb, so it can
-  ;; be found as a fact as well as re-derived by lei
-  (once (bc &kb (MkBudget 3 2) (: $prf (≜ tk 6 $y))))
+  (bc &kb (MkBudget 3 2) (: $prf (≜ tk 6 $y)))
   (, (MkBudget 0 0)
      (: (smp s₀ (lei (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3)))))
         (≜ tk 6 "b"))))
 ;; Add it to &kb
 !(let (, $budget $result)
+   ;; To prevent loopy interactions between the backward chainer that
+   ;; reads the &kb and add-atom that writes into the &kb, we use the
+   ;; once operator.
    (bc &kb (MkBudget 3 2) (: $prf (≜ tk 6 $y)))
    (add-atom &kb $result))
 
-;; Check if the new data point can be used in inductive reasoning (it
-;; should not be allowed thanks to the evidential order).
-!(bc &kb
-     (MkBudget 4 2)
-     (: $prf (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token $να))))
+;; Check the new data point can not be used in inductive reasoning, We
+;; give enough bigger budget so that it would be able to, if it wasn't
+;; for the evidential order stopping it.
+!(test
+  (bc &kb
+      (MkBudget 4 2)
+      (: $prf (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token $να))))
+  (, (MkBudget 3 1)
+     (: (ind c₀ (ev tk 2) (ev tk 3))
+        (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token (2 1 1))))))
 
 ;; Add a new data point at 6 as a new peice of evidence and try again
-;; (now it should work).
+;; the same induction, now it should work.
 !(add-atom &kb (: (ev tk 6) (≜ tk 6 "a")))
-!(bc &kb
-     (MkBudget 4 2)
-     (: $prf (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token $να))))
+!(test
+  (sort-atom
+   (collapse
+    (bc &kb
+        (MkBudget 4 2)
+        (: $prf (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token $να))))))
+  (sort-atom
+   ((, (MkBudget 0 0)
+       (: (ind (ind c₀ (ev tk 2) (ev tk 3)) (ev tk 5) (ev tk 6))
+          (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token (3 1 1)))))
+    (, (MkBudget 3 1)
+       (: (ind c₀ (ev tk 2) (ev tk 3))
+          (≞ (→ (fibre "c" tk) (lead 1 tk)) (Dirichlet Token (2 1 1))))))))

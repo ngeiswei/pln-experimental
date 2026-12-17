@@ -11,8 +11,8 @@
 
 ;; The character sequence and the vocabulary, so that the script can
 ;; label the table and compute the loss of the text under each pass
-!(println! (TOKENS (tokens)))
-!(println! (ALPHABET (alphabet)))
+!(println! (Tokens: (tokens)))
+!(println! (Alphabet: (alphabet)))
 
 ;; Populate the knowledge base, each row of &kb's table being the
 ;; prior Dirichlet of a bigram rule

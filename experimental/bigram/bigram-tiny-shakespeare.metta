@@ -36,8 +36,10 @@
 
 ;; 0. Hyperparameters
 
-;; Number of characters of Tiny Shakespeare to train on
-(= (training-text-size) 10000)
+;; Number of characters of Tiny Shakespeare to train on.  A text size
+;; of 10K with 20 passes takes less than a minute.  A text size of
+;; 100K with 200 passes takes less than an hour.
+(= (training-text-size) 100000)
 
 ;; Size and depth budgets of the training queries.  A size of 4 and
 ;; depth of 2 corresponds to one round of induction and revision.
@@ -46,7 +48,7 @@
 
 ;; Number of training iterations (passes).  Each iteration increases
 ;; the concentration of the bigram model.
-(= (training-passes) 20)
+(= (training-passes) 200)
 
 ;; Search all results of an inductive reasoning query, but only retain
 ;; the one with the highest concentration.  The alternative is to
@@ -104,18 +106,18 @@
         (add-tokens (cdr-atom $toks) (+ $i 1)))))
 
 ;; Add the data point (: (ev tk $i) (≜ tk $i $tok))
-(= (add-datum $tok $i)
+(= (add-datum $kb $tok $i)
    (progn
-    (add-atom &kb (: (ev tk $i) (≜ tk $i $tok)))
+    (add-atom $kb (: (ev tk $i) (≜ tk $i $tok)))
     True))
 
 ;; Add the data points of the token sequence $toks, from position $i
-(= (add-data $toks $i)
+(= (add-data $kb $toks $i)
    (if (== $toks ())
        True
        (progn
-        (add-datum (car-atom $toks) $i)
-        (add-data (cdr-atom $toks) (+ $i 1)))))
+        (add-datum $kb (car-atom $toks) $i)
+        (add-data $kb (cdr-atom $toks) (+ $i 1)))))
 
 ;; 3. Training
 ;;
@@ -160,7 +162,7 @@
 (= (setup)
    (progn
     (add-tokens (alphabet) 0)
-    (add-data (tokens) 0)))
+    (add-data &kb (tokens) 0)))
 
 ;; 4. Rules for deductive reasoning
 !(add-atom &kb (: d2f (-> (≜ $f $x $y)
@@ -193,36 +195,72 @@
        (let* (($tok (car-atom $toks))
               ($dist (match &kb (: $p (≞ (→ (fibre $tok tk) (lead 1 tk)) $d)) $d)))
              (progn
-               (println! (BIGRAM $tok (successors (parameters $dist) 0)))
+               (println! (Bigram: $tok (successors (parameters $dist) 0)))
                (show-table (cdr-atom $toks))))))
 
-;; 6. Sampling
+;; 6. Sampling in the generation space &gen
 ;;
+;; Generation only needs the induced bigram rules, the deductive rules
+;; and the datum at the current position, not the training text.  It
+;; therefore happens in the small space &gen, built once by
+;; (prepare-generation), so that the backward chainer does not scan the
+;; whole training space at every step.
+
 ;; The prompt is the first token of the vocabulary, as in bigram.py where
 ;; generation starts from index 0.
 (= (prompt) (car-atom (alphabet)))
 
+;; Is $stmt a training data point, i.e. (≜ tk i c)?
+(= (training-datum? $stmt)
+   (case $stmt
+     (;; a training data point
+      ((≜ tk $i $c) True)
+      ($else False))))
+
+;; Copy into &gen every axiom of &kb except the training data points
+(= (copy-axiom $prf $stmt)
+   (if (training-datum? $stmt)
+       True
+       (progn
+        (add-atom &gen (: $prf $stmt))
+        True)))
+
+;; Build &gen from &kb from scratch
+(= (prepare-generation)
+   (progn
+    (remove-atom &gen (: $prf $stmt))
+    (let $_ (collapse (match &kb (: $prf $stmt) (copy-axiom $prf $stmt)))
+      True)))
+
 (= (add-prompt)
-   (add-datum (prompt) (size-atom (tokens))))
+   (add-datum &gen (prompt) (size-atom (tokens))))
 
 ;; Derive the distribution of tk at position $i+1 from the data point at
-;; position $i and the bigram rule of its token, then add it to &kb so
+;; position $i and the bigram rule of its token, then add it to &gen so
 ;; that sampling can use it
 (= (add-distribution $i)
    (let* (($i1 (+ $i 1))
           ((, $_ (: $prf (≞ (→ (ips $i1) tk) $d)))
-           (bc &kb (MkBudget 5 4) (: $prf (≞ (→ (ips $i1) tk) $d)))))
-         (progn
-           (add-atom &kb (: $prf (≞ (→ (ips $i1) tk) $d)))
-           True)))
+           ;; To prevent loopy interactions between the backward
+           ;; chainer that reads the &gen and add-atom that writes into
+           ;; the &gen, we use the once operator.
+           (once
+            (bc &gen (MkBudget 5 4) (: $prf (≞ (→ (ips $i1) tk) $d))))))
+     (progn
+      (add-atom &gen (: $prf (≞ (→ (ips $i1) tk) $d)))
+      True)))
 
 ;; Sample the token at position $i+1 and record it
 (= (sample-token $i)
    (let* (($i1 (+ $i 1))
           ((, $_ (: $prf (≜ tk $i1 $y)))
-           (bc &kb (MkBudget 3 2) (: $prf (≜ tk $i1 $y)))))
+           ;; To prevent loopy interactions between the backward
+           ;; chainer that reads the &gen and add-atom that writes into
+           ;; the &gen, we use the once operator.
+           (once
+            (bc &gen (MkBudget 3 2) (: $prf (≜ tk $i1 $y))))))
          (progn
-           (add-atom &kb (: $prf (≜ tk $i1 $y)))
+           (add-atom &gen (: $prf (≜ tk $i1 $y)))
            $y)))
 
 ;; Generate the token at position $i+1, then forget the data point at
@@ -234,8 +272,8 @@
                 (sample-token $i)))
           ($i1 (+ $i 1)))
          (progn
-           (remove-atom &kb (: $p (≜ tk $i $q)))
-           (remove-atom &kb (: $r (≞ (→ (ips $i1) tk) $s)))
+           (remove-atom &gen (: $p (≜ tk $i $q)))
+           (remove-atom &gen (: $r (≞ (→ (ips $i1) tk) $s)))
            $y)))
 
 ;; Generate $n tokens starting at position $i
@@ -258,7 +296,7 @@
 ;;
 ;; Each line printed is one row of the learned bigram table:
 ;;
-;;   (ROW <pass> <prev index> (<Dirichlet parameters>))
+;;   (Row: <pass> <prev index> (<Dirichlet parameters>))
 ;;
 ;; from which the script derives P(next | prev) by normalisation.
 
@@ -267,7 +305,7 @@
    (let* (($dist (match &kb (: $p (≞ (→ (fibre $tok tk) (lead 1 tk)) $d)) $d))
           ($params (parameters $dist)))
          (progn
-          (println! (ROW $pass $i $params))
+          (println! (Row: $pass $i $params))
           True)))
 
 ;; Print the rows of the tokens of $toks, from vocabulary index $i

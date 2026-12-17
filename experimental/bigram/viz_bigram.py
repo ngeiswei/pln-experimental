@@ -54,7 +54,7 @@ SHEET_FRAMES = 12  # moments on the contact sheet
 # ---------------------------------------------------------------------------
 # parsing the MeTTa recording
 # ---------------------------------------------------------------------------
-ROW_RE = re.compile(r"^\(ROW (\d+) (\d+) \(([\d ]*)\)\)$")
+ROW_RE = re.compile(r"^\(Row:?\s*(\d+)\s+(\d+)\s+\(([\d\s]*)\)\)$")
 STRING_RE = re.compile(r'"((?:\\.|[^"\\])*)"')
 UNESCAPE = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"'}
 
@@ -101,9 +101,9 @@ def read_recording(stdout):
     rows = {}
     for line in stdout.splitlines():
         line = line.strip()
-        if line.startswith("(ALPHABET "):
+        if re.match(r"^\(Alphabet:?\s", line):
             chars = parse_strings(line)
-        elif line.startswith("(TOKENS "):
+        elif re.match(r"^\(Tokens:?\s", line):
             tokens = parse_strings(line)
         else:
             m = ROW_RE.match(line)

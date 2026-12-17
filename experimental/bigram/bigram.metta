@@ -40,6 +40,15 @@
 ;;    implication notation could be used more directly for deductive
 ;;    reasoning.  This remains to be determined.
 
+;; Currently disabled because it substantially slows down chaining.
+;; But one should be carefuly with this because, when disabled, it can
+;; make the backward chainer can produce unsound results in some
+;; cases.
+;;
+;; ;; Enable occurs check to detect cycles in unification (note that it
+;; ;; returns a variable, this is normal)
+;; !(translatePredicate (set_prolog_flag occurs_check True))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; ;;;;;;;;;;;;;;;;;;;;;; ;;
 ;; ;; Backward chainer ;; ;;
