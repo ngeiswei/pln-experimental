@@ -1628,3 +1628,102 @@ lₚₑₙ(α,β) = l(α,β) − λ[log(⁡α)² + log(⁡β)²]
 
 where l is the usual log-likelihood (or binned multinomial
 log-likelihood).
+
+------------------------------- Intensional Implication --------------------
+
+CompoundBindsGene($x, GeneA) ==> Treats($x, Migraine)
+
+(: R_A_114
+  (Implication (ClassIncludes N_PharmClass_N0000000069 $x)
+               (CompoundResembles $x N_Compound_DB00187)))
+
+P := (λ $x (ClassIncludes N_PharmClass_N0000000069 $x)) : Domain -> Boolean
+Q := (λ $x (CompoundResembles $x N_Compound_DB00187)) : Domain -> Boolean
+
+(Metaprop ClassIncludes N_PharmClass_N0000000069) : InternalRepresentation -> Boolean
+Metaprop : InternalRepresentation -> Boolean
+CompoundResembles : ...
+
+Prop1 : Domain -> Boolean
+
+Natural -> Bool
+
+P : Nat -> Bool
+Odd : Nat -> Bool
+Even : ...
+Prime : ...
+
+Odd = (λ x (M ... 1 ... )) : Nat -> Bool
+Even = (λ x (M ... 0 ... ))
+
+(ContainsFixPointComb Odd) = True
+
+ContainsFixPointComb : Program -> Bool
+
+Program -> Bool
+--->
+Nat -> Bool
+
+X1
+X2
+
+.........
+|-
+P Implies Q
+
+(SatSet P) = { $x : P($x) }
+(SatSet Q) = { $x : Q($x) }
+
+P ⊂ Q
+
+Prop1, Prop2, ..., Propn : Domain -> Bool
+
+P Implies Prop1
+P Implies ...
+P Implies Propn
+Q Implies Prop1
+Q Implies ...
+Q Implies Propn
+|- Abduction, Revision, ...
+P Implies Q   : Intensional implication
+
+{x1} Implies P
+... Implies P
+{xn} Implies P
+{x1} Implies Q
+... Implies Q
+{xn} Implies Q
+|- Induction, Revision, Induction, Revision, ...
+P Implies Q   : Extensional implication
+
+P Implies Prop1
+P Implies ...
+P Implies Propn
+Q Implies Prop1
+Q Implies ...
+Q Implies Propn
+{x1} Implies P
+... Implies P
+{xn} Implies P
+{x1} Implies Q
+... Implies Q
+{xn} Implies Q
+|- Induction, Revision, Abduction, ..., Induction, Revision, ...
+P Implies Q   : Mixed implication
+
+(λ $x (ClassIncludes N_PharmClass_N0000000069 $x))
+
+X : Ω -> ℝ^+
+Xᵢ{ i ∈ IDs} : iid
+
+PATTERN(P) = {Prop1, ..., Propn}
+PATTERN(Q) = {Prop1, ..., Propn}
+
+Prop1 Implies PATTERN(P)
+
+Prop1 Implies PATTERN(P)
+... Implies PATTERN(P)
+Propn Implies PATTERN(P)
+...
+|- Induction
+PATTERN(Q) Implies PATTERN(P)
