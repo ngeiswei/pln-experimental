@@ -158,18 +158,20 @@
    (bc &kb
        (MkBudget 7 3)
        (: $prf (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token $να)))))
-  ((, (MkBudget 6 2)
-      (: a₀
-         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))
+  ;; the base case comes last in bigram.metta, so the deepest proof
+  ;; is found first
+  ((, (MkBudget 0 0)
+      (: (ind (ind a₀ (ev tk 0) (ev tk 1)) (ev tk 3) (ev tk 4))
+         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))
    (, (MkBudget 3 1)
       (: (ind a₀ (ev tk 0) (ev tk 1))
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 2 1)))))
    (, (MkBudget 3 1)
       (: (ind a₀ (ev tk 3) (ev tk 4))
          (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 2 1)))))
-   (, (MkBudget 0 0)
-      (: (ind (ind a₀ (ev tk 0) (ev tk 1)) (ev tk 3) (ev tk 4))
-         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 3 1)))))))
+   (, (MkBudget 6 2)
+      (: a₀
+         (≞ (→ (fibre "a" tk) (lead 1 tk)) (Dirichlet Token (1 1 1)))))))
 
 ;; Do the full training, only retaining the most confident patterns.
 !(match &kb (: $y Token)
@@ -240,7 +242,9 @@
 ;; Sample the next token.  With world seed 42, function tk and input
 ;; 6, the outcome sampled from (Dirichlet Token (2 1 1)) is "b".
 !(test
-  (bc &kb (MkBudget 3 2) (: $prf (≜ tk 6 $y)))
+  ;; `once` because the distribution was also added to &kb, so it can
+  ;; be found as a fact as well as re-derived by lei
+  (once (bc &kb (MkBudget 3 2) (: $prf (≜ tk 6 $y))))
   (, (MkBudget 0 0)
      (: (smp s₀ (lei (sdd (d2f (ev tk 5)) (ind c₀ (ev tk 2) (ev tk 3)))))
         (≜ tk 6 "b"))))

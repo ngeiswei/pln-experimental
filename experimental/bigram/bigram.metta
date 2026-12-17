@@ -135,14 +135,10 @@
 ;; Backward chainer ;;
 ;;;;;;;;;;;;;;;;;;;;;;
 
-;; Base case
-(= (bc $kb (MkBudget $size $depth) (: $x $a))
-   ;; (trace! (👁 bc [base] $ab (MkBudget $size $depth) (: $x $a))
-   (if (and (<= 1 $size) (<= 1 $depth))
-       ;; Look for $x within the axiom base
-       (match $kb (: $x $a) (, (MkBudget (- $size 1) (- $depth 1)) (: $x $a)))
-       (empty)))
-   ;; )
+;; The recursive steps are moved above the base cases to force the
+;; backward chainer to recurse deeper first in the PeTTa backend.
+;; This has the effect of having the backward chainer actually
+;; carrying out induction when its called is wrapped by `once`.
 
 ;; Recursive steps
 
@@ -276,6 +272,15 @@
          (, (MkBudget $xs₂ (min $xd₁ $xd₂)) (: ($f $x₁ $x₂) $b)))
        ;; Not enough budget
        (empty)))
+
+;; Base case
+(= (bc $kb (MkBudget $size $depth) (: $x $a))
+   ;; (trace! (👁 bc [base] $ab (MkBudget $size $depth) (: $x $a))
+   (if (and (<= 1 $size) (<= 1 $depth))
+       ;; Look for $x within the axiom base
+       (match $kb (: $x $a) (, (MkBudget (- $size 1) (- $depth 1)) (: $x $a)))
+       (empty)))
+   ;; )
 
 ;;;;;;;;;;;;;
 ;; Helpers ;;
