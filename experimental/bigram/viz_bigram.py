@@ -13,7 +13,16 @@ retraining:
     python3 viz_bigram.py render    # npz -> viz/frames/*.png
     python3 viz_bigram.py encode    # frames -> viz/table.mp4 and viz/table.gif
     python3 viz_bigram.py sheet     # npz -> viz/contact_sheet.png
-    python3 viz_bigram.py all       # record + render + encode + sheet
+    python3 viz_bigram.py bigram    # run bigram.py -> viz/bigram_py_losses.json
+    python3 viz_bigram.py compare   # npz + bigram -> viz/loss_comparison.png
+    python3 viz_bigram.py all       # record + render + encode + sheet + compare
+
+The `compare` stage plots the training loss of the PLN experiment against
+the one of bigram.py of ngeiswei/training-local-llm (the original model),
+whose losses are cached in viz/bigram_py_losses.json so that re-rendering
+does not need PyTorch.  The two curves use the same loss (mean negative
+log-likelihood per character) but different training runs, see the note on
+the plot.
 
 The experiment itself stays in MeTTa; this script only records its
 numbers and draws them.  Requirements: numpy, Pillow and ffmpeg (for
@@ -21,6 +30,8 @@ encoding).  Set PETTA_RUN to the PeTTa launcher if it is not at the
 default location.
 """
 
+import json
+import math
 import os
 import re
 import shutil
@@ -40,6 +51,8 @@ HISTORY = os.path.join(OUT_DIR, "table_history.npz")
 VIDEO = os.path.join(OUT_DIR, "table.mp4")
 GIF = os.path.join(OUT_DIR, "table.gif")
 SHEET = os.path.join(OUT_DIR, "contact_sheet.png")
+COMPARISON = os.path.join(OUT_DIR, "loss_comparison.png")
+BIGRAM_JSON = os.path.join(OUT_DIR, "bigram_py_losses.json")
 
 DRIVER = os.path.join(HERE, "viz-bigram-tiny-shakespeare.metta")
 PETTA_RUN = os.environ.get(
@@ -357,6 +370,363 @@ def sheet():
 
 
 # ---------------------------------------------------------------------------
+# comparison with bigram.py of ngeiswei/training-local-llm
+# ---------------------------------------------------------------------------
+BIGRAM_DIRS = [
+    os.environ.get("TRAINING_LOCAL_LLM"),
+    os.path.join(HERE, "training-local-llm"),
+    os.path.expanduser("~/Work/ngeiswei/training-local-llm"),
+]
+BIGRAM_STEP_RE = re.compile(
+    r"^step\s+(\d+)\s*\|\s*train\s+([\d.]+)\s*\|\s*val\s+([\d.]+)$"
+)
+BIGRAM_TEXT_RE = re.compile(r"^text length:\s*(\d+)$")
+BIGRAM_VOCAB_RE = re.compile(r"^vocab size:\s*(\d+)$")
+
+
+def bigram_py():
+    """The bigram.py of ngeiswei/training-local-llm."""
+    for directory in BIGRAM_DIRS:
+        if directory and os.path.exists(os.path.join(directory, "bigram.py")):
+            return os.path.join(directory, "bigram.py")
+    sys.exit(
+        "error: bigram.py not found: initialise the submodule with\n"
+        "  git submodule update --init experimental/bigram/training-local-llm\n"
+        "or set TRAINING_LOCAL_LLM to a clone of training-local-llm"
+    )
+
+
+def torch_python(script):
+    """An interpreter that can import torch, to run bigram.py."""
+    candidates = [os.environ.get("TRAINING_LOCAL_LLM_PYTHON")]
+    candidates += [
+        os.path.join(directory, ".venv", "bin", "python")
+        for directory in BIGRAM_DIRS
+        if directory
+    ]
+    candidates += ["python3"]
+    for exe in candidates:
+        if not exe or not shutil.which(exe):
+            continue
+        try:
+            ok = subprocess.run(
+                [exe, "-c", "import torch"], capture_output=True
+            ).returncode == 0
+        except OSError:
+            ok = False
+        if ok:
+            return exe
+    return None
+
+
+def run_bigram_py():
+    """Run bigram.py and return the losses it reports."""
+    script = bigram_py()
+    exe = torch_python(script)
+    if exe is None:
+        sys.exit(
+            "error: cannot import torch, so bigram.py cannot be run; set\n"
+            "TRAINING_LOCAL_LLM_PYTHON to an interpreter that has PyTorch\n"
+            "(or keep the recorded viz/bigram_py_losses.json)"
+        )
+    # run it next to the experiment's data/tinyshakespeare.txt when there
+    # is one, so that it reuses the dataset instead of downloading a copy
+    data = os.path.join(HERE, "data", "tinyshakespeare.txt")
+    cwd = HERE if os.path.exists(data) else os.path.dirname(script)
+    # bigram.py only reports its loss every 500 steps, which is too coarse
+    # next to one point per PLN pass; patch that interval to every step.
+    # The training loop, the seed and the data are untouched, but note that
+    # the extra evaluations consume the RNG, so the trajectory differs a
+    # little from an unpatched run.
+    wrapper = (
+        "import sys\n"
+        f"path = {script!r}\n"
+        "src = open(path).read()\n"
+        "old, new = 'if step % 500 == 0:', 'if True:'\n"
+        "if src.count(old) != 1:\n"
+        "    sys.exit('cannot patch the loss reporting interval of ' + path)\n"
+        "src = src.replace(old, new, 1)\n"
+        "sys.argv = [path]\n"
+        "exec(compile(src, path, 'exec'), {'__name__': '__main__',\n"
+        "                                  '__file__': path})\n"
+    )
+    print(f"$ {exe} {script}   (in {cwd}, loss reported every step)")
+    proc = subprocess.run(
+        [exe, "-c", wrapper],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        sys.exit(f"error: bigram.py failed\n{proc.stderr[-2000:]}")
+    out = {"steps": [], "train": [], "val": [], "text_length": None,
+           "vocab_size": None}
+    for line in proc.stdout.splitlines():
+        line = line.strip()
+        m = BIGRAM_STEP_RE.match(line)
+        if m:
+            out["steps"].append(int(m.group(1)))
+            out["train"].append(float(m.group(2)))
+            out["val"].append(float(m.group(3)))
+            continue
+        m = BIGRAM_TEXT_RE.match(line)
+        if m:
+            out["text_length"] = int(m.group(1))
+        m = BIGRAM_VOCAB_RE.match(line)
+        if m:
+            out["vocab_size"] = int(m.group(1))
+    if not out["steps"]:
+        sys.exit("error: could not parse the losses printed by bigram.py")
+    return out
+
+
+def save_bigram_losses(losses):
+    os.makedirs(OUT_DIR, exist_ok=True)
+    with open(BIGRAM_JSON, "w") as fh:
+        json.dump(losses, fh, indent=1)
+        fh.write("\n")
+    print(f"bigram.py losses -> {BIGRAM_JSON}")
+
+
+def bigram():
+    """Run bigram.py and cache the losses it reports."""
+    losses = run_bigram_py()
+    save_bigram_losses(losses)
+    for k in range(0, len(losses["steps"]), 500):
+        print(f"step {losses['steps'][k]:4d} | train {losses['train'][k]:.4f} | "
+              f"val {losses['val'][k]:.4f}")
+    print(f"step {losses['steps'][-1]:4d} | train {losses['train'][-1]:.4f} | "
+          f"val {losses['val'][-1]:.4f}")
+
+
+def load_bigram_losses():
+    """The cached losses of bigram.py, running it once if need be."""
+    if os.path.exists(BIGRAM_JSON):
+        with open(BIGRAM_JSON) as fh:
+            return json.load(fh)
+    losses = run_bigram_py()
+    save_bigram_losses(losses)
+    return losses
+
+
+# ---------------------------------------------------------------------------
+# drawing helpers for the comparison plot
+# ---------------------------------------------------------------------------
+def nice_ticks(lo, hi, n=6):
+    """Round tick values covering [lo, hi], and their step."""
+    raw = (hi - lo) / n
+    magnitude = 10.0 ** math.floor(math.log10(raw))
+    step = next(m * magnitude for m in (1, 2, 2.5, 5, 10) if raw <= m * magnitude)
+    ticks, v = [], math.ceil(lo / step) * step
+    while v <= hi + step * 1e-9:
+        ticks.append(round(v, 10))
+        v += step
+    return ticks, step
+
+
+def dashed_path(d, points, fill, width, dash, gap):
+    """Dash a polyline, continuing the pattern across its whole length."""
+    draw, left = True, dash
+    for (x0, y0), (x1, y1) in zip(points[:-1], points[1:]):
+        length = math.hypot(x1 - x0, y1 - y0)
+        if length == 0:
+            continue
+        ux, uy = (x1 - x0) / length, (y1 - y0) / length
+        t = 0.0
+        while t < length:
+            step = min(left, length - t)
+            if draw:
+                d.line(
+                    [(x0 + ux * t, y0 + uy * t),
+                     (x0 + ux * (t + step), y0 + uy * (t + step))],
+                    fill=fill, width=width,
+                )
+            t += step
+            left -= step
+            if left <= 1e-9:
+                draw = not draw
+                left = dash if draw else gap
+
+
+def dashed_line(d, p0, p1, fill, width, dash, gap):
+    """A dashed segment from p0 to p1."""
+    dashed_path(d, [p0, p1], fill, width, dash, gap)
+
+
+def vertical_text(img, center, text, f, fill):
+    """Draw text rotated by 90 degrees, centred on a point."""
+    bbox = f.getbbox(text)
+    w, h = bbox[2] + 10, bbox[3] + 10
+    tmp = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(tmp).text((5, 5), text, font=f, fill=fill)
+    tmp = tmp.rotate(90, expand=True)
+    img.paste(
+        tmp,
+        (int(center[0] - tmp.width / 2), int(center[1] - tmp.height / 2)),
+        tmp,
+    )
+
+
+PLN_COLOUR = (31, 119, 180)
+TRAIN_COLOUR = (214, 101, 10)
+VAL_COLOUR = (240, 168, 104)
+GRID_COLOUR = (222, 222, 222)
+TEXT_COLOUR = (34, 34, 34)
+NOTE_COLOUR = (110, 110, 110)
+
+
+def comparison():
+    """Plot the training loss of the PLN experiment and of bigram.py."""
+    params, passes, losses, chars, tokens = load_history()
+    bg = load_bigram_losses()
+    # one bigram.py step is drawn at the same abscissa as one PLN pass:
+    # the units are not equal amounts of work, but they align 1:1, and both
+    # curves are cut at the last PLN pass
+    p_x = passes.astype(float)
+    x_max = float(p_x[-1])
+    steps = np.array(bg["steps"], dtype=float)
+    keep = steps <= x_max
+    s_x = steps[keep]
+    train = np.array(bg["train"], dtype=float)[keep]
+    val = np.array(bg["val"], dtype=float)[keep]
+    bg_steps = np.array(bg["steps"], dtype=int)
+    bg_train = np.array(bg["train"], dtype=float)
+    bg_val = np.array(bg["val"], dtype=float)
+    # the last checkpoint bigram.py would have reported on its own
+    checkpoints = np.flatnonzero(bg_steps % 500 == 0)
+    ref = int(checkpoints[-1]) if len(checkpoints) else len(bg_steps) - 1
+
+    every = np.concatenate([losses, train, val])
+    lo, hi = float(every.min()), float(every.max())
+    pad = 0.05 * (hi - lo)
+    ylo, yhi = lo - pad, hi + pad
+
+    scale = 2                      # supersampling, for smooth curves
+    W, H = 1120, 690
+    L, R, T, B = 96, 52, 124, 104  # margins
+    plot_w, plot_h = W - R - L, H - B - T
+
+    img = Image.new("RGB", (W * scale, H * scale), "white")
+    d = ImageDraw.Draw(img)
+    px = lambda x, y: (x * scale, y * scale)          # noqa: E731
+    lw = lambda w: max(1, int(round(w * scale)))      # noqa: E731
+    f = lambda size: font(int(round(size * scale)))   # noqa: E731
+
+    def X(units):
+        return L + float(units) / x_max * plot_w
+
+    def Y(value):
+        return T + (yhi - float(value)) / (yhi - ylo) * plot_h
+
+    # y grid and labels
+    y_ticks, _ = nice_ticks(ylo, yhi, 6)
+    for v in y_ticks:
+        y = Y(v)
+        d.line([px(L, y), px(W - R, y)], fill=GRID_COLOUR, width=lw(1))
+        d.text(px(L - 8, y), f"{v:.2f}", font=f(11), fill=NOTE_COLOUR, anchor="rm")
+
+    # x grid, ticks and labels, shared by both runs
+    x_ticks, _ = nice_ticks(0.0, x_max, 8)
+    for units in x_ticks:
+        x = X(units)
+        d.line([px(x, T), px(x, T + plot_h)], fill=GRID_COLOUR, width=lw(1))
+        d.line([px(x, T + plot_h), px(x, T + plot_h + 6)], fill=TEXT_COLOUR,
+               width=lw(1))
+        d.text(px(x, T + plot_h + 10), f"{int(units)}", font=f(11),
+               fill=NOTE_COLOUR, anchor="ma")
+
+    # the two axes and their title
+    d.line([px(L, T), px(L, T + plot_h)], fill=TEXT_COLOUR, width=lw(1.5))
+    d.line([px(L, T + plot_h), px(W - R, T + plot_h)], fill=TEXT_COLOUR,
+           width=lw(1.5))
+    d.text(px(L + plot_w / 2, T + plot_h + 44),
+           "bigram.py step  =  PLN training pass", font=f(13),
+           fill=TEXT_COLOUR, anchor="ma")
+    vertical_text(img, px(L - 62, T + plot_h / 2), "loss (nats / character)",
+                  f(13), TEXT_COLOUR)
+
+    # the curves
+    d.line([px(X(x), Y(y)) for x, y in zip(p_x, losses)],
+           fill=PLN_COLOUR, width=lw(3))
+    d.line([px(X(x), Y(y)) for x, y in zip(s_x, train)],
+           fill=TRAIN_COLOUR, width=lw(2.5))
+    dashed_path(d, [px(X(x), Y(y)) for x, y in zip(s_x, val)],
+                VAL_COLOUR, lw(1.5), 6 * scale, 5 * scale)
+
+    # the last point of each curve
+    for x, y, colour in ((p_x[-1], losses[-1], PLN_COLOUR),
+                         (s_x[-1], train[-1], TRAIN_COLOUR)):
+        cx, cy = px(X(x), Y(y))
+        r = 4 * scale
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=colour)
+
+    # title, context and the note on the units
+    d.text(px(L - 62, 22),
+           "Train loss: PLN inductive bigram vs bigram.py",
+           font=f(17), fill=TEXT_COLOUR)
+    vocab_p = len(chars)
+    bg_vocab = bg.get("vocab_size")
+    bg_text = bg.get("text_length")
+    d.text(px(L - 62, 50),
+           f"PLN:  {(passes[-1] - passes[0])} passes over "
+           f"{len(str(tokens)):,} characters, {vocab_p} character vocabulary "
+           f"- exact loss of the training text",
+           font=f(11.5), fill=NOTE_COLOUR)
+    d.text(px(L - 62, 68),
+           f"bigram.py:  {len(bg_steps)} AdamW steps of 256 sampled bigrams "
+           f"over {bg_text:,} characters, {bg_vocab} character vocabulary"
+           if bg_text and bg_vocab else
+           f"bigram.py:  {len(bg_steps)} AdamW steps of 256 sampled bigrams",
+           font=f(11.5), fill=NOTE_COLOUR)
+    tail = min(100, len(bg_train))
+    d.text(px(L - 62, 86),
+           f"Both curves stop at pass {passes[-1]} (one bigram.py step = one "
+           f"PLN pass); bigram.py goes on to {bg_train[-tail:].mean():.3f} "
+           f"train / {bg_val[-tail:].mean():.3f} val, averaged over its last "
+           f"{tail} of {len(bg_steps)} steps.",
+           font=f(11.5), fill=TEXT_COLOUR)
+
+    # legend, in the empty upper right corner
+    entries = [
+        (PLN_COLOUR, "solid", f"PLN, pass {int(p_x[-1])}: {losses[-1]:.3f}"),
+        (TRAIN_COLOUR, "solid",
+         f"bigram.py train, step {int(s_x[-1])}: {train[-1]:.3f}"),
+        (VAL_COLOUR, "dash",
+         f"bigram.py val, step {int(s_x[-1])}: {val[-1]:.3f}"),
+    ]
+    lx, ly = L + 0.55 * plot_w, T + 16
+    box_w, box_h = 330, 20 * len(entries) + 16
+    d.rectangle([px(lx, ly), px(lx + box_w, ly + box_h)], fill="white",
+                outline=GRID_COLOUR, width=lw(1))
+    for k, (colour, style, text) in enumerate(entries):
+        y = ly + 10 + 20 * k + 6
+        x0, x1 = lx + 12, lx + 52
+        if style == "dash":
+            dashed_line(d, px(x0, y), px(x1, y), colour, lw(2), 6 * scale, 5 * scale)
+        else:
+            d.line([px(x0, y), px(x1, y)], fill=colour, width=lw(3))
+        if style == "dots":
+            cx, cy = px((x0 + x1) / 2, y)
+            r = 4 * scale
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=colour)
+        d.text(px(x1 + 12, y), text, font=f(12), fill=TEXT_COLOUR, anchor="lm")
+
+    img = img.resize((W, H), Image.LANCZOS)
+    img.save(COMPARISON)
+    print(f"comparison -> {COMPARISON}")
+    print(f"PLN:       {losses[0]:.4f} (pass {passes[0]}) -> {losses[-1]:.4f} "
+          f"(pass {passes[-1]}), {vocab_p} characters")
+    print(f"bigram.py: {train[0]:.4f} -> {train[-1]:.4f} (train), "
+          f"{val[-1]:.4f} (val) at step {int(s_x[-1])}"
+          + (f", {bg_vocab} characters" if bg_vocab else ""))
+    print(f"           {bg_train[ref]:.4f} (train), {bg_val[ref]:.4f} (val) "
+          f"at step {bg_steps[ref]}")
+    print(f"           {bg_train[-tail:].mean():.4f} (train), "
+          f"{bg_val[-tail:].mean():.4f} (val) averaged over the last {tail} "
+          f"of {len(bg_steps)} steps")
+
+
+# ---------------------------------------------------------------------------
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "all"
     if mode in ("record", "all"):
@@ -367,5 +737,13 @@ if __name__ == "__main__":
         encode()
     if mode in ("sheet", "all"):
         sheet()
-    if mode not in ("record", "render", "encode", "sheet", "all"):
-        sys.exit(f"unknown mode {mode!r}: use record, render, encode, sheet or all")
+    if mode == "bigram":
+        bigram()
+    if mode in ("compare", "all"):
+        comparison()
+    if mode not in ("record", "render", "encode", "sheet", "bigram", "compare",
+                    "all"):
+        sys.exit(
+            f"unknown mode {mode!r}: use record, render, encode, sheet, bigram,"
+            " compare or all"
+        )
