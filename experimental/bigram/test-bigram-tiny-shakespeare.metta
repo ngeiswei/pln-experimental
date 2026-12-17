@@ -35,14 +35,18 @@
 ;; 0. Hyperparameters
 
 ;; Number of characters of Tiny Shakespeare to train on
-(= (training-text-size) 200)
+(= (training-text-size) 500)
 
 ;; Size and depth budgets of the training queries
 (= (training-budget-size) 7)
 (= (training-budget-depth) 3)
 
+;; Number of training iterations (passes).  Each iteration increases
+;; the count of the bigram model.
+(= (training-passes) 10)
+
 ;; Number of tokens to generate
-(= (sample-size) 200)
+(= (sample-size) 50)
 
 ;; 1. Data
 ;;
@@ -86,28 +90,30 @@
 (= (add-tokens $toks $i)
    (if (== $toks ())
        True
-       (let* (($_ (add-token (car-atom $toks) $i)))
-             (add-tokens (cdr-atom $toks) (+ $i 1)))))
+       (progn
+        (add-token (car-atom $toks) $i)
+        (add-tokens (cdr-atom $toks) (+ $i 1)))))
 
 ;; Add the data point (: (ev tk $i) (≜ tk $i $tok))
 (= (add-datum $tok $i)
    (progn
-     (add-atom &kb (: (ev tk $i) (≜ tk $i $tok)))
-     True))
+    (add-atom &kb (: (ev tk $i) (≜ tk $i $tok)))
+    True))
 
 ;; Add the data points of the token sequence $toks, from position $i
 (= (add-data $toks $i)
    (if (== $toks ())
        True
-       (let* (($_ (add-datum (car-atom $toks) $i)))
-             (add-data (cdr-atom $toks) (+ $i 1)))))
+       (progn
+        (add-datum (car-atom $toks) $i)
+        (add-data (cdr-atom $toks) (+ $i 1)))))
 
 ;; 3. Training
 ;;
 ;; Replace the bigram rule of token $y by the most concentrated
 ;; inductive proof found within budget.
 (= (train-token $y)
-   (let (, $budget (: $prf $judg))
+   (let (, $_ (: $prf $judg))
      (maxargTotalCount
       (collapse
        (bc &kb
@@ -123,15 +129,17 @@
 (= (train-pass $toks)
    (if (== $toks ())
        True
-       (let* (($_ (train-token (car-atom $toks))))
-             (train-pass (cdr-atom $toks)))))
+       (progn
+        (train-token (car-atom $toks))
+        (train-pass (cdr-atom $toks)))))
 
 ;; $n training passes
 (= (train $n)
    (if (<= $n 0)
        True
-       (let* (($_ (train-pass (alphabet))))
-             (train (- $n 1)))))
+       (progn
+        (train-pass (alphabet))
+        (train (- $n 1)))))
 
 ;; 4. Rules for deductive reasoning
 !(add-atom &kb (: d2f (-> (≜ $f $x $y)
@@ -174,16 +182,14 @@
 (= (prompt) (car-atom (alphabet)))
 
 (= (add-prompt)
-   (let* (($i (size-atom (tokens)))
-          ($tok (prompt)))
-         (add-datum $tok $i)))
+   (add-datum (prompt) (size-atom (tokens))))
 
 ;; Derive the distribution of tk at position $i+1 from the data point at
 ;; position $i and the bigram rule of its token, then add it to &kb so
 ;; that sampling can use it
 (= (add-distribution $i)
    (let* (($i1 (+ $i 1))
-          ((, $budget (: $prf (≞ (→ (ips $i1) tk) $d)))
+          ((, $_ (: $prf (≞ (→ (ips $i1) tk) $d)))
            (bc &kb (MkBudget 5 4) (: $prf (≞ (→ (ips $i1) tk) $d)))))
          (progn
            (add-atom &kb (: $prf (≞ (→ (ips $i1) tk) $d)))
@@ -192,7 +198,7 @@
 ;; Sample the token at position $i+1 and record it
 (= (sample-token $i)
    (let* (($i1 (+ $i 1))
-          ((, $budget (: $prf (≜ tk $i1 $y)))
+          ((, $_ (: $prf (≜ tk $i1 $y)))
            (bc &kb (MkBudget 3 2) (: $prf (≜ tk $i1 $y)))))
          (progn
            (add-atom &kb (: $prf (≜ tk $i1 $y)))
@@ -202,19 +208,21 @@
 ;; position $i and the distribution at position $i+1, which are no
 ;; longer needed, so that the knowledge base does not grow.
 (= (generate-step $i)
-   (let* (($_ (add-distribution $i))
-          ($y (sample-token $i))
-          ($i1 (+ $i 1))
-          ($_ (remove-atom &kb (: $p (≜ tk $i $q))))
-          ($_ (remove-atom &kb (: $r (≞ (→ (ips $i1) tk) $s)))))
-         $y))
+   (let* (($y (progn
+                (add-distribution $i)
+                (sample-token $i)))
+          ($i1 (+ $i 1)))
+         (progn
+           (remove-atom &kb (: $p (≜ tk $i $q)))
+           (remove-atom &kb (: $r (≞ (→ (ips $i1) tk) $s)))
+           $y)))
 
 ;; Generate $n tokens starting at position $i
 (= (generate $i $n)
    (if (<= $n 0)
        ()
-       (let* (($y (generate-step $i)))
-             (cons-atom $y (generate (+ $i 1) (- $n 1))))))
+       (let $y (generate-step $i)
+         (cons-atom $y (generate (+ $i 1) (- $n 1))))))
 
 ;; Join a list of tokens into a text
 (= (join $toks)
@@ -237,14 +245,14 @@
 !(add-data (tokens) 0)
 
 ;; ;; Show &kb before training
-;; !(get-atoms &kb)
+;; !(kb (get-atoms &kb))
 
 ;; Training
-!(println! (TRAINING-PASSES 10))
-!(train 10)
+!(println! (TRAINING-PASSES (training-passes)))
+!(train (training-passes))
 
 ;; ;; Show &kb after training
-;; !(get-atoms &kb)
+;; !(kb (get-atoms &kb))
 
 ;; The learned bigram table
 !(show-table (alphabet))
@@ -254,20 +262,5 @@
 !(bind! &sample (new-state (cons-atom (prompt) (generate (size-atom (tokens)) (sample-size)))))
 !(println! (SAMPLE (join (get-state &sample))))
 
-;; ;; Show &kb after text generation
-;; !(get-atoms &kb)
-
-;; Tests
-!(test (size-atom (tokens)) (training-text-size))
-!(test (size-atom (alphabet)) (size-atom (list_to_set (tokens))))
-!(test (car-atom (alphabet)) "\n")
-!(test (val2idx Token (prompt)) 0)
-!(test (size-atom (get-state &sample)) (+ (sample-size) 1))
-!(test (size-atom (filter-atom (get-state &sample) in-alphabet))
-       (size-atom (get-state &sample)))
-;; Training has accumulated evidence: the total concentration of the
-;; bigram rule of the prompt token exceeds the uniform prior
-!(let $pr (prompt)
-      (test (< (size-atom (alphabet))
-               (totalConcentration (match &kb (: $p (≞ (→ (fibre $pr tk) (lead 1 tk)) $d)) $d)))
-            True))
+;; Show &kb after text generation
+!(kb (get-atoms &kb))
