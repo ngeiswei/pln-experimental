@@ -101,19 +101,25 @@ python3 viz_bigram.py all
 records the table after each training pass (one frame per pass) and
 produces
 
-- `viz/table.mp4` (and `viz/table.gif`) — the video: the learned table
-  on the left (Dirichlet parameters) and the induced `P(next | prev)` on
-  the right, with the training loss and the most confident prediction;
+- `viz/table.mp4` — the animation (one frame per pass, about 5 seconds);
+- `viz/table.gif` — the same, as a looping GIF (shown below);
 - `viz/contact_sheet.png` — twelve moments in one image (the picture at
   the top of this file);
 - `viz/table_history.npz` and `viz/frames/` — the recorded snapshots and
   the rendered frames.
 
+In the animation, the learned table is on the left (Dirichlet
+parameters) and the induced `P(next | prev)` on the right, with the
+training loss and the most confident prediction in the title.  The
+contact sheet shows the probability tables of twelve moments.
+
+![animated bigram table over training](viz/table.gif)
+
 The stages are separate so the video can be re-rendered without
 retraining: `record`, `render`, `encode`, `sheet` (or `all`).  The
-`viz/` directory is generated; commit `viz/contact_sheet.png` (and
-optionally `table.gif`/`table.mp4`) for the picture above to show up on
-GitHub.
+`viz/` directory is generated; commit `viz/contact_sheet.png` and
+`viz/table.gif` (and optionally `table.mp4`) for the pictures above to
+show up on GitHub.
 
 Requirements: `numpy` and `Pillow` (matplotlib is not needed), and
 `ffmpeg` for `encode`.  Set `PETTA_RUN` if PeTTa is not at its default

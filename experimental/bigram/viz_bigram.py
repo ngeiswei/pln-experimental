@@ -315,7 +315,7 @@ def encode():
     print(f"video -> {VIDEO}")
     subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-i", VIDEO,
-         "-vf", "fps=8,scale=900:-1:flags=lanczos", GIF]
+         "-vf", f"fps={FPS},scale=900:-1:flags=lanczos", GIF]
     )
     print(f"gif   -> {GIF}")
 
