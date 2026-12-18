@@ -36,9 +36,9 @@ prior) and grows structure over training passes.
 
 ## Usage
 
-Run the experiment (a few minutes at the default hyperparameters, most
-of it training and printing the knowledge base of about a hundred
-thousand atoms):
+Run the experiment (about 7 minutes at the default hyperparameters,
+most of it training and printing the knowledge base of about a hundred
+thousand atoms; see [Text size](#text-size) for other sizes):
 
 ```sh
 ~/Work/TrueAGI/PeTTa/run.sh test-bigram-tiny-shakespeare.metta
@@ -86,11 +86,53 @@ and learning is inductive rather than gradient based.
   instead of 100126, and generation takes milliseconds per character
   instead of tens of seconds.
 
+## Text size
+
+`(training-text-size)` trades time for quality.  The same 200 passes on
+three prefixes of Tiny Shakespeare:
+
+| text size | vocabulary | uniform loss (`log V`) | loss at pass 200 | empirical bigram entropy | training time |
+|---|---|---|---|---|---|
+| 10 000 | 57 | 4.043 | 2.564 | 2.313 | 2 min |
+| 100 000 | 61 | 4.111 | 2.599 | 2.370 | 7 min |
+| 1 000 000 | 65 | 4.174 | 2.761 | 2.452 | 38 min |
+
+The loss is the mean negative log-likelihood of the prefix under the
+learned table, so it is only comparable within a row; the empirical
+bigram entropy is the same measure for the maximum likelihood table of
+that prefix, i.e. the best a bigram model can do there.
+
+A pass adds at most one observation per rule, so the evidence per rule
+is bounded by the number of passes; against a prior of `V` pseudocounts
+that keeps the posterior predictive smoother than the maximum likelihood
+table, which is why each run stays a couple of tenths of a nat above its
+own optimum.  Measured at pass 200, the median rule carries the full 200
+observations in the 100000 run, about 190 on average in the 1M run and
+about 90 in the 10000 run (some queries find no answer within the
+budget, so not every pass contributes).  The 1M run is the *worst* of the three
+because its wider vocabulary spreads those observations over many more
+distinct successors.  More passes, not more text, is what narrows the
+gap.
+
+The 1M run is at the scale `bigram.py` trains on (1.1M characters), and
+its visualisation is committed too: `viz/table_1M.gif`,
+`viz/table_1M.mp4` and `viz/loss_comparison_1M.png`.
+
+Fifty characters sampled after 200 passes, seeded and starting at the
+prompt (`(sample-size)` 50):
+
+- 10 000: `"\nYe denude funthatmefofxCitj\nWDIcau hit gF; bm\nTCo "`
+- 100 000: `"\nFTurer h, Maruo y-\nOR&UFirouit b as uPe e ClTIosQp"`
+- 1 000 000: `"\nF, mwENIUS:\n-t CORCoYorize\nFor nd cout&l plv,\nFist"`
+
 ## Differences with `bigram.py`
 
 - `bigram.py` trains on the whole file (about 1.1M characters); the
-  backward chainer is slower, so only a prefix is used (100000 characters
-  by default; `bigram.py` prints its first 200 with `repr(text[:200])`).
+  backward chainer is slower, so a prefix is used by default (100000
+  characters, about 7 minutes with 200 passes).  The 1M prefix, i.e. the
+  scale of `bigram.py`, takes under 40 minutes, so the price is time
+  rather than text; see [Text size](#text-size).  (`bigram.py` prints
+  its first 200 characters with `repr(text[:200])`.)
 - `bigram.py` trains with 3000 gradient descent steps; here a training
   pass plays the role of an optimization step, and each pass adds about
   one observation per rule, so more passes keep improving the model (the
@@ -124,13 +166,24 @@ contact sheet shows the probability tables of twelve moments.
 
 ![animated bigram table over training](viz/table.gif)
 
+The 1M run, with its 65 character table:
+
+![animated bigram table over training, 1M characters](viz/table_1M.gif)
+
 The stages are separate so the video can be re-rendered without
 retraining: `record`, `render`, `encode`, `sheet`, `bigram`, `compare`
 (or `all`).  The `viz/` directory is generated; commit
-`viz/contact_sheet.png`, `viz/table.gif`, `viz/loss_comparison.png` and
-`viz/bigram_py_losses.json` (and optionally `table.mp4`) for the
-pictures above to show up on GitHub, and so that `compare` can be
-re-rendered without PyTorch.
+`viz/contact_sheet.png`, `viz/table.gif`, `viz/table_1M.gif`,
+`viz/loss_comparison.png`, `viz/loss_comparison_1M.png` and
+`viz/bigram_py_losses.json` (and optionally `table.mp4` and
+`table_1M.mp4`) for the pictures above to show up on GitHub, and so that
+`compare` can be re-rendered without PyTorch.
+
+The committed recording is the default 100000 character run.  The 1M
+artifacts were recorded the same way, with `(training-text-size)` set to
+1000000, and kept under a `_1M` suffix: `viz/table_1M.gif`,
+`viz/table_1M.mp4` and `viz/loss_comparison_1M.png`.  (Their `.npz`
+recording is not committed; regenerating it takes the 40 minute run.)
 
 Requirements: `numpy` and `Pillow` (matplotlib is not needed), and
 `ffmpeg` for `encode`.  Set `PETTA_RUN` if PeTTa is not at its default
@@ -140,7 +193,8 @@ The loss shown is the mean negative log-likelihood of the training text
 under each pass's table (there is no train/validation split).  With the
 recorded hyperparameters (100000 characters, 200 passes, a 61 character
 vocabulary) it goes from 4.111 (uniform, `log 61`) to 2.599 after 200
-passes.
+passes; at 1M characters (65 character vocabulary) it goes from 4.174 to
+2.761, see [Text size](#text-size).
 
 ## Comparison with `bigram.py`
 
@@ -158,6 +212,12 @@ validation) is cached in `viz/bigram_py_losses.json`, so `compare` and
 about a minute).
 
 ![PLN and bigram.py training loss](viz/loss_comparison.png)
+
+The same comparison for the 1M prefix, from the recording of that run:
+
+![PLN and bigram.py training loss, 1M characters](viz/loss_comparison_1M.png)
+
+(`compare` reads whichever PLN recording is in `viz/table_history.npz`.)
 
 Both curves are the mean negative log-likelihood per character.  The
 runs differ (see the differences above) and a pass is not a gradient
@@ -187,12 +247,17 @@ differs slightly from an unpatched run).  The plot shows:
   usually accumulated about 200 observations (one per pass) against a
   uniform prior of 61 pseudocounts: the posterior predictive stays
   smoother than the maximum likelihood table, and more passes keep
-  sharpening it.
+  sharpening it.  With the 1M prefix and the same 200 passes the curve
+  is above bigram.py's over the whole range (2.761 at pass 200, starting
+  at `log 65 = 4.174`), for the same reason: the observations per rule,
+  not the characters, are what its table is missing.
 
 The difference is therefore mostly the amount of evidence per rule
-rather than the model: both are bigram tables, one learned by gradient
-descent on 1.1M characters, the other by induction on a 100000
-character prefix.
+rather than the model or the text: both are bigram tables, one learned
+by gradient descent on 1.1M characters, the other by induction on a
+100000 character prefix (or 1M at the same 200 passes, still 2.761
+against 2.461 because bigram.py's 3000 steps see 768000 bigram examples
+where 200 passes add 200 observations per rule).
 
 ## Hyperparameters
 
