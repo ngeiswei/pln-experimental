@@ -37,8 +37,8 @@
 ;; 0. Hyperparameters
 
 ;; Number of characters of Tiny Shakespeare to train on.  A text size
-;; of 10K with 20 passes takes less than a minute.  A text size of
-;; 100K with 200 passes takes less than an hour.
+;; of 100K with 200 passes takes less than 10 minutes.  A text size of
+;; 1M with 200 passes takes less than an hour.
 (= (training-text-size) 100000)
 
 ;; Size and depth budgets of the training queries.  A size of 4 and
